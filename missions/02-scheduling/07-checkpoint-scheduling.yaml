@@ -9,7 +9,8 @@ difficulty: "exam"
 par_minutes: 12
 xp: 260
 exam_mode: true
-pass_percentage: 80
+checkpoint: true
+pass_percentage: 66
 story: |
   CHAPTER 2 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 12-minute clock!
   Complete all four scheduling tasks in namespace `ckpt-02`:

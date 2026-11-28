@@ -28,8 +28,10 @@ from .k8s import (
     resume_cluster,
     run_kubectl,
 )
+from .gating import GATING_ENV, Gate, GatingError, MissionGate, SectionStatus
 from .loader import get_mission_by_id, get_primer_for_chapter, load_missions
-from .quizzes import ChapterQuiz, get_quiz, grade_quiz, normalize_choice
+from .models import Mission
+from .quizzes import QuizKind, get_quiz, normalize_choice
 from .readiness import build_readiness
 from .runner import LabRunner
 
@@ -200,21 +202,44 @@ def print_env() -> None:
     )
 
 
+def _status_mark(gate: MissionGate, active_id: str | None, paused: bool) -> str:
+    if active_id == gate.id:
+        return "[yellow]PAUS[/yellow]" if paused else "[yellow]ACTV[/yellow]"
+    if gate.completed:
+        return "[green]PASS[/green]"
+    if gate.skipped:
+        return "[blue]SKIP[/blue]"
+    if not gate.unlocked:
+        return "[red]LOCK[/red]"
+    return "[dim]TODO[/dim]"
+
+
+def _section_badge(s: SectionStatus) -> str:
+    if s.cleared:
+        return "[green]CLEARED[/green]" + (" (tested out)" if s.tested_out else "")
+    if not s.unlocked:
+        return "[red]LOCKED[/red]"
+    return "[yellow]IN PROGRESS[/yellow]"
+
+
 @app.command("list")
 def list_missions(chapter: Optional[int] = typer.Option(None, help="Filter by chapter number")) -> None:
-    """List all CKA campaign chapters, missions, and your completion status."""
+    """List chapters (sections) with lock/clear status, and every mission with your progress."""
     db = ProgressDB()
+    gate = Gate(db)
     missions = load_missions()
-    prog_map = db.get_all_progress()
+    by_id = {m.id: m for m in missions}
     profile = db.get_profile(len(missions))
-    paused_tag = " [yellow](PAUSED)[/yellow]" if db.is_paused() else ""
+    paused = db.is_paused()
+    paused_tag = " [yellow](PAUSED)[/yellow]" if paused else ""
+    gating_tag = "" if gate.enforce else f"   [dim]gating off ({GATING_ENV})[/dim]"
 
     console.print(
         Panel(
             f"[bold cyan]Rank:[/bold cyan] {profile.rank}   "
             f"[bold yellow]XP:[/bold yellow] {profile.total_xp}   "
             f"[bold green]Completed:[/bold green] {profile.completed_count}/{profile.total_missions}   "
-            f"[bold magenta]Streak:[/bold magenta] {profile.streak_days}d{paused_tag}",
+            f"[bold magenta]Streak:[/bold magenta] {profile.streak_days}d{paused_tag}{gating_tag}",
             title="NebulaOps SRE Profile",
             border_style="cyan",
         )
@@ -229,27 +254,63 @@ def list_missions(chapter: Optional[int] = typer.Option(None, help="Filter by ch
     table.add_column("Par", width=6, justify="right")
     table.add_column("XP", width=6, justify="right")
 
-    for m in missions:
-        if chapter is not None and m.chapter != chapter:
+    for s in gate.sections():
+        if chapter is not None and s.chapter != chapter:
             continue
-        p = prog_map.get(m.id)
-        mark = "[green]PASS[/green]" if (p and p.completed) else "[dim]TODO[/dim]"
-        if profile.active_mission_id == m.id:
-            mark = "[yellow]PAUS[/yellow]" if db.is_paused() else "[yellow]ACTV[/yellow]"
+        table.add_section()
         table.add_row(
-            mark,
-            str(m.chapter),
-            m.id,
-            m.title,
-            m.cka_domain,
-            f"{m.par_minutes}m",
-            str(m.xp),
+            "", f"[bold]{s.chapter}[/bold]", f"[bold]{s.title}[/bold]", _section_badge(s), "", "", "", end_section=True
         )
+        for g in s.missions:
+            m = by_id[g.id]
+            title = m.title + (" [dim](checkpoint)[/dim]" if g.checkpoint else "")
+            if g.skipped:
+                title += " [dim](skipped via test-out)[/dim]"
+            table.add_row(
+                _status_mark(g, profile.active_mission_id, paused),
+                str(m.chapter),
+                m.id,
+                title,
+                m.cka_domain,
+                f"{m.par_minutes}m",
+                str(m.xp),
+            )
     console.print(table)
     console.print(
-        "[dim]Learning loop: [bold]cka learn <chapter>[/bold] -> [bold]cka quiz <chapter>[/bold] "
-        "-> [bold]cka start <mission-id>[/bold] -> chapter checkpoint exam[/dim]"
+        "[dim]Section loop: [bold]cka learn <ch>[/bold] -> missions (+ [bold]cka microcheck <id>[/bold]) "
+        "-> [bold]cka quiz <ch>[/bold] (80%) -> checkpoint exam (66%, no hints). "
+        "Details: [bold]cka sections[/bold][/dim]"
     )
+
+
+@app.command("sections")
+def sections(chapter: Optional[int] = typer.Argument(None, help="Show one chapter's checklist")) -> None:
+    """Show each section's gate: what is done and what is still needed to unlock the next chapter."""
+    gate = Gate(ProgressDB())
+    for s in gate.sections():
+        if chapter is not None and s.chapter != chapter:
+            continue
+        lines = [f"[green]✔[/green] {r.label}" if r.done else f"[red]✘[/red] {r.label}" for r in s.requirements]
+        if not s.unlocked and s.lock_reason:
+            lines.append(f"\n[dim]{s.lock_reason}[/dim]")
+        elif not s.cleared:
+            nxt = next((g for g in s.missions if g.unlocked and not g.completed), None)
+            if nxt:
+                lines.append(f"\n[cyan]Next: cka start {nxt.id}[/cyan]")
+            pending = s.microchecks_pending[:1]
+            if pending:
+                lines.append(f"[cyan]Next: cka microcheck {pending[0]}[/cyan]")
+            if s.checkpoint_id and not s.checkpoint_passed:
+                lines.append(f"[dim]Already confident? Skip the missions: cka testout {s.chapter}[/dim]")
+        console.print(
+            Panel(
+                "\n".join(lines),
+                title=f"Chapter {s.chapter}: {s.title} · {_section_badge(s)}",
+                border_style="green" if s.cleared else ("red" if not s.unlocked else "yellow"),
+            )
+        )
+    if not gate.enforce:
+        console.print(f"[dim]Gating is off ({GATING_ENV}); every mission can be started.[/dim]")
 
 
 @app.command("learn")
@@ -269,27 +330,87 @@ def learn(
     )
 
 
-def _render_quiz_summary(quiz: ChapterQuiz, raw_choices: list[str]) -> None:
-    result = grade_quiz(quiz, raw_choices)
-    letters = "ABCDE"
-    for item in result.feedback:
-        q = quiz.questions[item.index - 1]
-        correct_letter = letters[item.correct_index]
-        correct_text = q.options[item.correct_index]
-        if item.correct:
-            status = "[bold green]PASS[/bold green]"
-        else:
-            sel = letters[item.selected_index] if item.selected_index is not None else "invalid"
-            status = f"[bold red]MISS[/bold red] (you chose {sel}; answer: {correct_letter}) {correct_text})"
-        console.print(f"Q{item.index}. {status}\n    [dim]{item.explanation}[/dim]")
-    color = "green" if result.correct_count == result.total_count else "yellow"
+LETTERS = "ABCDE"
+
+
+def _print_question(idx: int, prompt: str, options: list[str]) -> None:
+    console.print(f"\n[bold]Q{idx}.[/bold] {prompt}")
+    for opt_idx, opt in enumerate(options):
+        console.print(f"    {LETTERS[opt_idx]}) {opt}")
+
+
+def _run_graded_attempt(kind: QuizKind, key: str, seed: Optional[int], answers: Optional[str], retry_cmd: str) -> None:
+    """Present a seeded attempt, collect answers (flag or prompt), grade and persist it."""
+    gate = Gate(ProgressDB())
+    try:
+        attempt = gate.open_attempt(kind, key, seed)
+    except (GatingError, LookupError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
+
+    need = f"{attempt.pass_correct}/{attempt.total} correct to pass"
     console.print(
         Panel(
-            f"[bold {color}]Quiz score: {result.correct_count}/{result.total_count}[/bold {color}] "
-            "(non-graded self-check; does not affect XP or readiness).",
+            f"[bold]{attempt.title}[/bold]  ({attempt.total} questions · {need} · seed {attempt.seed})",
+            title="Knowledge Check (graded)",
+            border_style="cyan",
+        )
+    )
+    if answers is not None:
+        raw_choices = [part.strip() for part in answers.split(",")]
+        for idx, q in enumerate(attempt.questions, 1):
+            _print_question(idx, q.prompt, q.options)
+    else:
+        raw_choices = []
+        for idx, q in enumerate(attempt.questions, 1):
+            _print_question(idx, q.prompt, q.options)
+            while True:
+                try:
+                    raw = typer.prompt(f"Your answer (A-{LETTERS[len(q.options) - 1]})")
+                except (EOFError, typer.Abort, KeyboardInterrupt):
+                    console.print(
+                        f"\n[yellow]Interactive input closed; nothing was recorded.[/yellow] Re-run with "
+                        f"[bold]{retry_cmd} --seed {attempt.seed} --answers a,b,...[/bold]"
+                    )
+                    return
+                if normalize_choice(raw, len(q.options)) is not None:
+                    raw_choices.append(raw)
+                    break
+                console.print(f"  [yellow]Enter a letter A-{LETTERS[len(q.options) - 1]} (or 1-{len(q.options)}).[/yellow]")
+
+    result = gate.submit_attempt(kind, key, attempt.seed, raw_choices)
+    console.print("")
+    for item in result.feedback:
+        if item.correct:
+            console.print(f"Q{item.index}. [bold green]PASS[/bold green]  [dim]{item.explanation}[/dim]")
+        else:
+            console.print(f"Q{item.index}. [bold red]MISS[/bold red]  {item.review_hint or 'Re-read the chapter primer.'}")
+    color = "green" if result.passed else "red"
+    verdict = "PASSED" if result.passed else "NOT PASSED"
+    tail = "" if result.passed else f"\nReview the primer sections above, then retry: [bold]{retry_cmd}[/bold] (new questions/order)."
+    console.print(
+        Panel(
+            f"[bold {color}]{verdict}[/bold {color}]: {result.correct_count}/{result.total_count} "
+            f"({result.score_pct}%) · recorded{tail}",
             border_style=color,
         )
     )
+    if result.passed and kind != "review":
+        found = None
+        if kind == "microcheck":
+            found = gate.next_step_after(key)
+        else:
+            s = gate.section(int(key))
+            if s and s.cleared:
+                found = f"Chapter {s.chapter} cleared!"
+            elif s and s.practice_ok and s.checkpoint_id and not s.checkpoint_passed:
+                found = f"Next: the checkpoint exam, cka start {s.checkpoint_id}"
+            elif s:
+                found = s.missing_summary()
+        if found:
+            console.print(f"[cyan]{found}[/cyan]")
+    if not result.passed:
+        raise typer.Exit(1)
 
 
 @app.command("quiz")
@@ -299,95 +420,102 @@ def quiz(
         None,
         "--answers",
         "-a",
-        help="Comma-separated answer letters or numbers (e.g. 'b,c,b,b') for non-interactive checking",
+        help="Comma-separated answers (e.g. 'b,c,a,d,b') for non-interactive grading; pair with --seed",
     ),
+    seed: Optional[int] = typer.Option(None, "--seed", help="Reproduce a specific attempt (printed in the header)"),
     show_answers: bool = typer.Option(
         False,
         "--show-answers",
-        help="Print all questions, correct answers, and one-line explanations without prompting",
+        help="Study mode: print the whole question pool with answers. Never graded or recorded.",
     ),
 ) -> None:
-    """Take a quick non-graded multiple-choice concept check for a chapter."""
-    chapter_quiz = get_quiz(chapter)
-    if not chapter_quiz:
-        console.print(f"[red]No quiz found for chapter {chapter}.[/red]")
-        raise typer.Exit(1)
-
-    console.print(
-        Panel(
-            f"[bold]Chapter {chapter_quiz.chapter}: {chapter_quiz.title}[/bold]  "
-            f"({len(chapter_quiz.questions)} questions · non-graded self-check)",
-            title="Concept Quiz",
-            border_style="cyan",
-        )
-    )
-    letters = "ABCDE"
-
+    """Graded chapter quiz: 5 questions drawn from the chapter pool, 80% clears the quiz requirement."""
     if show_answers:
-        for idx, q in enumerate(chapter_quiz.questions, 1):
-            console.print(f"\n[bold]Q{idx}.[/bold] {q.prompt}")
-            for opt_idx, opt in enumerate(q.options):
-                marker = "[green]*[/green]" if opt_idx == q.answer_index else " "
-                console.print(f"  {marker} {letters[opt_idx]}) {opt}")
-            console.print(f"  [green]Answer: {letters[q.answer_index]}[/green] — {q.explanation}")
+        pool = get_quiz(chapter)
+        if not pool:
+            console.print(f"[red]No quiz found for chapter {chapter}.[/red]")
+            raise typer.Exit(1)
+        console.print(
+            Panel(
+                f"[bold]Chapter {chapter}: {pool.title}[/bold] ({len(pool.questions)}-question pool · study mode, not recorded)",
+                title="Quiz Pool",
+                border_style="cyan",
+            )
+        )
+        for idx, q in enumerate(pool.questions, 1):
+            _print_question(idx, q.prompt, q.options)
+            console.print(f"  [green]Answer: {LETTERS[q.answer_index]}[/green] — {q.explanation}")
         return
-
-    if answers is not None:
-        raw_choices = [part.strip() for part in answers.split(",")]
-        for idx, q in enumerate(chapter_quiz.questions, 1):
-            console.print(f"\n[bold]Q{idx}.[/bold] {q.prompt}")
-            for opt_idx, opt in enumerate(q.options):
-                console.print(f"    {letters[opt_idx]}) {opt}")
-        console.print("")
-        _render_quiz_summary(chapter_quiz, raw_choices)
-        return
-
-    choices: list[str] = []
-    for idx, q in enumerate(chapter_quiz.questions, 1):
-        console.print(f"\n[bold]Q{idx}.[/bold] {q.prompt}")
-        for opt_idx, opt in enumerate(q.options):
-            console.print(f"    {letters[opt_idx]}) {opt}")
-        while True:
-            try:
-                raw = typer.prompt(f"Your answer (A-{letters[len(q.options) - 1]})")
-            except (EOFError, typer.Abort, KeyboardInterrupt):
-                console.print(
-                    f"\n[yellow]Interactive input closed.[/yellow] Run [bold]cka quiz {chapter} --show-answers[/bold] "
-                    f"or [bold]cka quiz {chapter} --answers b,c,b,b[/bold]."
-                )
-                return
-            choice_idx = normalize_choice(raw, len(q.options))
-            if choice_idx is not None:
-                choices.append(raw)
-                if choice_idx == q.answer_index:
-                    console.print(f"  [green]Correct![/green] {q.explanation}")
-                else:
-                    console.print(
-                        f"  [red]Not quite.[/red] Answer is [bold]{letters[q.answer_index]}[/bold]. {q.explanation}"
-                    )
-                break
-            console.print(f"  [yellow]Enter a letter A-{letters[len(q.options) - 1]} (or 1-{len(q.options)}).[/yellow]")
-
-    console.print("")
-    _render_quiz_summary(chapter_quiz, choices)
+    _run_graded_attempt("chapter", str(chapter), seed, answers, f"cka quiz {chapter}")
 
 
-@app.command("start")
-def start(mission_id: str) -> None:
-    """Restore clean baseline, seed the mission, and display the briefing."""
+@app.command("review")
+def review(
+    chapter: int = typer.Argument(..., min=2, max=11, help="Chapter you are about to start (2-11)"),
+    answers: Optional[str] = typer.Option(None, "--answers", "-a", help="Comma-separated answers; pair with --seed"),
+    seed: Optional[int] = typer.Option(None, "--seed", help="Reproduce a specific attempt"),
+) -> None:
+    """Spaced review: 3 questions from earlier chapters; 2 correct opens the chapter's first mission."""
+    _run_graded_attempt("review", str(chapter), seed, answers, f"cka review {chapter}")
+
+
+@app.command("microcheck")
+def microcheck(
+    mission_id: Optional[str] = typer.Argument(None, help="Completed mission ID (defaults to the active one)"),
+    answers: Optional[str] = typer.Option(None, "--answers", "-a", help="Comma-separated answers; pair with --seed"),
+    seed: Optional[int] = typer.Option(None, "--seed", help="Reproduce a specific attempt"),
+) -> None:
+    """Two-question check after a mission; both correct opens the next mission (unlimited retries)."""
+    mid = _get_active_or_fail(ProgressDB(), mission_id)
+    _run_graded_attempt("microcheck", mid, seed, answers, f"cka microcheck {mid}")
+
+
+def _start_and_brief(mission_id: str, testout: bool = False) -> None:
     ensure_workspace_dir()
+    runner = LabRunner()
+    # Check the gate before waking a paused cluster, so a locked mission fails fast.
+    try:
+        runner.gate.check_start(mission_id, testout=testout)
+    except GatingError as exc:
+        console.print(f"[red]Locked:[/red] {exc}\n[dim]See what is missing: cka sections[/dim]")
+        raise typer.Exit(1)
     if get_cluster_power_state() == "paused":
         console.print("[yellow]Cluster is currently paused — waking it up first...[/yellow]")
         resume_cluster(log=lambda m: console.print(f"[dim]{m}[/dim]"))
 
-    runner = LabRunner()
     with console.status(f"[cyan]Restoring baseline & seeding '{mission_id}'...[/cyan]") as st:
         try:
-            mission = runner.start_mission(mission_id, log=lambda m: st.update(f"[cyan]{m}[/cyan]"))
+            mission = runner.start_mission(mission_id, log=lambda m: st.update(f"[cyan]{m}[/cyan]"), testout=testout)
+        except GatingError as exc:
+            console.print(f"[red]Locked:[/red] {exc}")
+            raise typer.Exit(1)
         except Exception as exc:
             console.print(f"[red]Error:[/red] {exc}")
             raise typer.Exit(1)
+    _print_briefing(mission, testout=testout)
 
+
+@app.command("start")
+def start(mission_id: str) -> None:
+    """Restore clean baseline, seed the mission, and display the briefing (respects section gating)."""
+    _start_and_brief(mission_id)
+
+
+@app.command("testout")
+def testout(chapter: int = typer.Argument(..., min=1, max=9, help="Chapter whose checkpoint to take cold (1-9)")) -> None:
+    """Take a chapter's checkpoint exam cold; passing it unassisted clears the missions requirement."""
+    cp = next((m for m in load_missions() if m.chapter == chapter and m.checkpoint), None)
+    if not cp:
+        console.print(f"[red]Chapter {chapter} has no checkpoint exam to test out with.[/red]")
+        raise typer.Exit(1)
+    console.print(
+        f"[bold]Test-out:[/bold] pass [cyan]{cp.id}[/cyan] ({cp.pass_percentage}%+, inside par, no hints/Mentor/solution) "
+        f"to skip Chapter {chapter}'s practice missions. Skipped missions earn no XP; the chapter quiz is still required."
+    )
+    _start_and_brief(cp.id, testout=True)
+
+
+def _print_briefing(mission: Mission, testout: bool = False) -> None:
     obj_lines = "\n".join(
         f"  [ ] {f'[{o.weight}pt] ' if mission.exam_mode else ''}{o.description}" for o in mission.objectives
     )
@@ -402,6 +530,11 @@ def start(mission_id: str) -> None:
         if mission.exam_mode
         else ""
     )
+    if mission.checkpoint:
+        exam_banner += (
+            f"\n[bold]Checkpoint:[/bold] {mission.pass_percentage}%+ without hints, Mentor or solution clears this"
+            + (" requirement (test-out)." if testout else " step of the section gate.")
+        )
     console.print(
         Panel(
             f"[bold]{mission.title}[/bold]  ([cyan]{mission.cka_domain}[/cyan])\n"
@@ -581,6 +714,8 @@ def check(mission_id: Optional[str] = typer.Option(None, help="Mission ID (defau
                 border_style="green",
             )
         )
+        if result.next_step:
+            console.print(f"[bold cyan]Next:[/bold cyan] {result.next_step}")
     else:
         console.print(
             Panel(
@@ -642,15 +777,21 @@ def selftest(
         raise typer.Exit(1)
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        runner = LabRunner(db=ProgressDB(Path(tmpdir) / "selftest.db"))
+        # Section gating never applies to selftest: it must be able to exercise every mission directly.
+        runner = LabRunner(db=ProgressDB(Path(tmpdir) / "selftest.db"), enforce_gating=False)
         failures: list[tuple[str, str]] = []
         for idx, m in enumerate(missions, 1):
             console.print(f"[bold cyan][{idx}/{len(missions)}] Selftest:[/bold cyan] {m.id} ({m.title})")
             try:
                 runner.start_mission(m.id)
                 # Verify mission does NOT already pass before applying solution!
-                pre = runner.verify_mission(m.id, record=False)
-                if pre.passed:
+                # Missions that break the API server make verify raise here: that counts as "not passing".
+                try:
+                    pre = runner.verify_mission(m.id, record=False)
+                except RuntimeError as exc:
+                    console.print(f"  [dim]pre-check: cluster API unavailable as expected ({exc})[/dim]")
+                    pre = None
+                if pre and pre.passed:
                     failures.append((m.id, "Mission passed BEFORE solution_script ran (broken setup/weak check)!"))
                     console.print(f"  [red]FAIL:[/red] Passed before solution ran!")
                     continue
@@ -671,11 +812,19 @@ def selftest(
 
                 deadline = time.time() + m.selftest_timeout
                 last_res = None
+                last_err = ""
                 while time.time() < deadline:
-                    last_res = runner.verify_mission(m.id, record=False)
+                    try:
+                        last_res = runner.verify_mission(m.id, record=False)
+                    except RuntimeError as exc:
+                        last_err = str(exc)
+                        time.sleep(3)
+                        continue
                     if last_res.passed:
                         break
                     time.sleep(3)
+                if last_res is None and last_err:
+                    raise RuntimeError(f"cluster never became verifiable after the solution: {last_err}")
 
                 if last_res and last_res.passed:
                     console.print(f"  [green]PASS[/green] ({last_res.score_pct}%)")

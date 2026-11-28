@@ -17,6 +17,7 @@ from .k8s import (
     run_kubectl,
     run_kubectl_json,
 )
+from .gating import Gate
 from .loader import get_mission_by_id, load_missions
 from .mentor import MentorReport, build_report, locked_report
 from .models import Mission, VerificationResult
@@ -80,8 +81,14 @@ def by_name_prefix_ready(pods: list[dict], prefix: str, minimum: int) -> bool:
 
 
 class LabRunner:
-    def __init__(self, db: ProgressDB | None = None) -> None:
+    """Starts, verifies and coaches missions against the live cluster.
+
+    `enforce_gating` controls section gating (see `cka_labs/gating.py`); `None` follows `CKA_GATING`.
+    """
+
+    def __init__(self, db: ProgressDB | None = None, enforce_gating: bool | None = None) -> None:
         self.db = db or ProgressDB()
+        self.gate = Gate(self.db, enforce=enforce_gating)
 
     # ------------------------------------------------------------------ baseline
     def restore_baseline(self, log=lambda msg: None) -> None:
@@ -177,10 +184,16 @@ class LabRunner:
         raise RuntimeError(f"Cluster did not return to a healthy baseline: {last_err}")
 
     # ------------------------------------------------------------------ lifecycle
-    def start_mission(self, mission_id: str, log=lambda msg: None) -> Mission:
+    def start_mission(self, mission_id: str, log=lambda msg: None, testout: bool = False) -> Mission:
+        """Restore the baseline and seed `mission_id`.
+
+        Raises `GatingError` (before touching the cluster) if the section rules lock this mission.
+        `testout=True` lets a chapter checkpoint be taken cold to clear the section without its missions.
+        """
         mission = get_mission_by_id(mission_id)
         if not mission:
             raise ValueError(f"Mission '{mission_id}' not found")
+        self.gate.check_start(mission.id, testout=testout)
         if not is_cluster_reachable():
             raise RuntimeError("Cluster 'kind-cka' is not reachable. Run 'cka cluster up' first.")
 
@@ -237,6 +250,22 @@ class LabRunner:
             if not passed:
                 self.db.bump_failed_checks()
 
+        next_step = None
+        if record and passed:
+            if mission.checkpoint and mission.exam_mode and self.db.is_attempt_unassisted(mission.id):
+                practice = [
+                    m for m in load_missions() if m.chapter == mission.chapter and not m.checkpoint
+                ]
+                progress = self.db.get_all_progress()
+                tested_out = not all(progress.get(m.id) and progress[m.id].completed for m in practice)
+                self.db.record_checkpoint_pass(mission.chapter, tested_out=tested_out)
+            elif mission.checkpoint:
+                next_step = (
+                    "Checkpoint passed, but hints, the Mentor or the solution were used, so it does not "
+                    f"clear the section. Retake it unassisted: cka reset {mission.id}"
+                )
+            next_step = next_step or self.gate.next_step_after(mission.id)
+
         return VerificationResult(
             mission_id=mission.id,
             passed=passed,
@@ -246,6 +275,7 @@ class LabRunner:
             elapsed_seconds=elapsed,
             overtime=overtime,
             objectives=obj_results,
+            next_step=next_step,
         )
 
     def mentor(self, mission_id: str, force: bool = False) -> MentorReport:
@@ -257,6 +287,8 @@ class LabRunner:
         failed = self.db.get_failed_checks()
         if mission.exam_mode and not force:
             return locked_report(mission, elapsed, failed)
+        if mission.exam_mode:
+            self.db.mark_active_assisted(mission.id)
         if not is_cluster_reachable():
             raise RuntimeError("Cluster 'kind-cka' is not reachable. Run 'cka resume' or 'cka cluster up'.")
         results = evaluate_objectives(mission.objectives)

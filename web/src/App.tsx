@@ -6,6 +6,7 @@ import FieldManual from "./components/FieldManual";
 import Header from "./components/Header";
 import MissionPanel from "./components/MissionPanel";
 import PrimerDrawer from "./components/PrimerDrawer";
+import QuizPanel, { type QuizTarget } from "./components/QuizPanel";
 import TopologyPanel from "./components/TopologyPanel";
 import type {
   ChapterPrimer,
@@ -31,6 +32,7 @@ export default function App() {
   const [cheatsheet, setCheatsheet] = useState<CheatSection[]>([]);
   const [showManual, setShowManual] = useState(false);
   const [activePrimer, setActivePrimer] = useState<ChapterPrimer | null>(null);
+  const [quizTarget, setQuizTarget] = useState<QuizTarget | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [exited, setExited] = useState(false);
@@ -47,7 +49,7 @@ export default function App() {
       if (prev) return prev;
       if (data.profile.active_mission_id) return data.profile.active_mission_id;
       const all = data.chapters.flatMap((c) => c.missions);
-      return (all.find((m) => !m.completed) ?? all[0])?.id ?? "";
+      return (all.find((m) => !m.completed && !m.locked) ?? all[0])?.id ?? "";
     });
   }, []);
 
@@ -100,6 +102,7 @@ export default function App() {
   const refreshAll = () => Promise.all([loadOverview(), loadDetail(selectedId), loadTopology()]);
 
   const profile = overview?.profile ?? null;
+  const selectedSummary = overview?.chapters.flatMap((c) => c.missions).find((m) => m.id === selectedId) ?? null;
   const isActive = profile?.active_mission_id === selectedId;
   const paused = profile?.paused ?? false;
   // Server gives the authoritative elapsed seconds; tick locally between polls, frozen while paused.
@@ -163,6 +166,23 @@ export default function App() {
     }
   };
 
+  const handleTestOut = (chapter: number) => {
+    const cp = overview?.chapters.find((c) => c.chapter === chapter)?.section?.checkpoint_id;
+    if (!cp) return;
+    const ok = window.confirm(
+      `Test out of Chapter ${chapter}? This starts its checkpoint exam cold. Pass it without hints, Mentor or ` +
+        "solution to skip the practice missions (they earn no XP). The chapter quiz is still required.",
+    );
+    if (!ok) return;
+    setSelectedId(cp);
+    return run("start", async () => {
+      setCheckResult(null);
+      setMentor(null);
+      await post(`/api/sections/${chapter}/testout`);
+      await Promise.all([loadOverview(), loadDetail(cp), loadTopology()]);
+    });
+  };
+
   const handleExit = () => {
     if (!window.confirm("Save progress, hibernate the cluster and shut down this dashboard?")) return;
     return run("exit", async () => {
@@ -213,6 +233,8 @@ export default function App() {
           selectedId={selectedId}
           onSelect={setSelectedId}
           onOpenPrimer={handleOpenPrimer}
+          onOpenQuiz={setQuizTarget}
+          onTestOut={handleTestOut}
         />
         {detail ? (
           <MissionPanel
@@ -229,6 +251,8 @@ export default function App() {
             onMentor={handleMentor}
             onUnlockHint={handleUnlockHint}
             onOpenPrimer={handleOpenPrimer}
+            summary={selectedSummary}
+            onOpenQuiz={setQuizTarget}
           />
         ) : (
           <main className="lg:col-span-5 p-5 text-sm text-slate-500">
@@ -239,6 +263,17 @@ export default function App() {
       </div>
 
       {showManual && <FieldManual sections={cheatsheet} onClose={() => setShowManual(false)} />}
+      {quizTarget && (
+        <QuizPanel
+          target={quizTarget}
+          onClose={() => setQuizTarget(null)}
+          onGraded={() => loadOverview().catch(() => undefined)}
+          onOpenPrimer={(chapter) => {
+            setQuizTarget(null);
+            handleOpenPrimer(chapter);
+          }}
+        />
+      )}
       {activePrimer && <PrimerDrawer primer={activePrimer} onClose={() => setActivePrimer(null)} />}
     </div>
   );

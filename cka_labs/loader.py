@@ -45,6 +45,18 @@ def resolve_learn_path(learn_ref: str, project_root: Path | None = None) -> Path
     return candidate
 
 
+def primer_path_for_chapter(chapter: int, learn_dir: Path | None = None) -> str | None:
+    """Return the repo-relative path of a chapter primer (e.g. `docs/learn/06-security.md`), or `None`."""
+    directory = learn_dir or DEFAULT_LEARN_DIR
+    matches = sorted(directory.glob(f"{chapter:02d}-*.md")) if directory.exists() else []
+    if not matches:
+        return None
+    try:
+        return matches[0].resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return matches[0].as_posix()
+
+
 def get_primer_for_chapter(chapter: int, learn_dir: Path | None = None) -> tuple[str, str] | None:
     """Return `(repo_relative_path, markdown_text)` for a chapter primer under `docs/learn/`."""
     directory = learn_dir or DEFAULT_LEARN_DIR

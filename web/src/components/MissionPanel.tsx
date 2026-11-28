@@ -14,7 +14,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { fmtClock } from "../api";
-import type { CheckResult, MentorReport, MissionDetail } from "../types";
+import type { CheckResult, MentorReport, MissionDetail, MissionSummary } from "../types";
+import type { QuizTarget } from "./QuizPanel";
 import MentorCard from "./MentorCard";
 import MissionFlow, { type FlowStage } from "./MissionFlow";
 import XpLadder from "./XpLadder";
@@ -33,6 +34,9 @@ interface Props {
   onMentor: () => void;
   onUnlockHint: (tier: number) => void;
   onOpenPrimer: (chapter: number) => void;
+  /** Gate state for this mission from the overview (lock reason, micro-check status). */
+  summary: MissionSummary | null;
+  onOpenQuiz: (target: QuizTarget) => void;
 }
 
 const HINT_LABEL: Record<number, string> = {
@@ -54,6 +58,9 @@ export default function MissionPanel(props: Props) {
   const parSec = m.par_minutes * 60;
   const overPar = isActive && elapsedSec > parSec;
   const remaining = parSec - elapsedSec;
+  const locked = !isActive && (props.summary?.locked ?? false);
+  const microPending =
+    (props.summary?.completed ?? false) && props.summary?.microcheck_required && !props.summary?.microcheck_passed;
 
   return (
     <main className="lg:col-span-5 p-5 overflow-y-auto max-h-[calc(100vh-61px)] space-y-5">
@@ -141,11 +148,18 @@ export default function MissionPanel(props: Props) {
           <div className="flex items-center gap-2">
             <button
               onClick={props.onStart}
-              disabled={busy !== null}
+              disabled={busy !== null || locked}
+              title={locked ? props.summary?.lock_reason ?? "Locked" : undefined}
               className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
             >
-              {isActive ? <RotateCcw className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {busy === "start" ? "Preparing lab…" : isActive ? "Reset Lab" : "Start Mission"}
+              {isActive ? (
+                <RotateCcw className="w-3.5 h-3.5" />
+              ) : locked ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
+              {busy === "start" ? "Preparing lab…" : isActive ? "Reset Lab" : locked ? "Locked" : "Start Mission"}
             </button>
             <button
               onClick={props.onCheck}
@@ -158,6 +172,16 @@ export default function MissionPanel(props: Props) {
           </div>
         </div>
 
+        {locked && props.summary?.lock_reason && (
+          <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700 text-xs text-slate-300 flex gap-2">
+            <Lock className="w-4 h-4 shrink-0 text-slate-400" />
+            <span>{props.summary.lock_reason}</span>
+          </div>
+        )}
+        {props.summary?.skipped && !props.summary.completed && (
+          <p className="text-xs text-sky-300">Skipped via test-out. Replay it any time; it earns XP once you complete it.</p>
+        )}
+
         {errorMsg && (
           <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -165,6 +189,20 @@ export default function MissionPanel(props: Props) {
           </div>
         )}
       </section>
+
+      {(checkResult?.next_step || microPending) && (
+        <div className="p-3 rounded-xl bg-violet-500/10 border border-violet-500/30 text-xs text-violet-100 flex items-center justify-between gap-3">
+          <span>{checkResult?.next_step ?? "Pass this mission's 2-question micro-check to open the next mission."}</span>
+          {microPending && (
+            <button
+              onClick={() => props.onOpenQuiz({ kind: "microcheck", key: m.id })}
+              className="px-2.5 py-1 rounded bg-violet-600 hover:bg-violet-500 font-semibold shrink-0 cursor-pointer"
+            >
+              Take micro-check
+            </button>
+          )}
+        </div>
+      )}
 
       {checkResult?.overtime && (
         <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200">

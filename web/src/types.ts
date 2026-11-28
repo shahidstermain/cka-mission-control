@@ -12,13 +12,77 @@ export interface MissionSummary {
   completed: boolean;
   best_score_pct: number;
   best_time_seconds: number | null;
+  checkpoint: boolean;
+  locked: boolean;
+  lock_reason: string | null;
+  skipped: boolean;
+  microcheck_required: boolean;
+  microcheck_passed: boolean;
+}
+
+/** One chapter's gate state from the server (see cka_labs/gating.py). */
+export interface SectionInfo {
+  chapter: number;
+  title: string;
+  unlocked: boolean;
+  cleared: boolean;
+  tested_out: boolean;
+  lock_reason: string | null;
+  practice_total: number;
+  practice_done: number;
+  microchecks_pending: string[];
+  quiz_best_pct: number;
+  quiz_attempts: number;
+  quiz_passed: boolean;
+  quiz_pass_pct: number;
+  review_required: boolean;
+  review_passed: boolean;
+  checkpoint_id: string | null;
+  checkpoint_passed: boolean;
+  can_test_out: boolean;
+  summary: string;
+  requirements: { label: string; done: boolean }[];
 }
 
 export interface Chapter {
   chapter: number;
   title: string;
   learn?: string | null;
+  section: SectionInfo | null;
   missions: MissionSummary[];
+}
+
+export type QuizKind = "chapter" | "review" | "microcheck";
+
+/** A seeded attempt as served to the browser (no answer keys). */
+export interface QuizAttempt {
+  kind: QuizKind;
+  key: string;
+  seed: number;
+  title: string;
+  pass_correct: number;
+  total: number;
+  questions: { id: string; chapter: number; prompt: string; options: string[] }[];
+}
+
+export interface QuizResult {
+  kind: QuizKind;
+  key: string;
+  seed: number;
+  title: string;
+  correct_count: number;
+  total_count: number;
+  score_pct: number;
+  passed: boolean;
+  feedback: {
+    index: number;
+    id: string;
+    correct: boolean;
+    explanation: string;
+    review_hint: string | null;
+  }[];
+  next_step?: string | null;
+  section?: SectionInfo | null;
 }
 
 export interface Profile {
@@ -35,6 +99,7 @@ export interface Profile {
   paused: boolean;
   elapsed_seconds: number;
   power_state: PowerState;
+  gating: boolean;
 }
 
 export interface Overview {
@@ -86,6 +151,7 @@ export interface CheckResult {
   elapsed_seconds: number;
   overtime: boolean;
   objectives: { id: string; description: string; passed: boolean; message: string }[];
+  next_step: string | null;
 }
 
 export interface MentorReport {

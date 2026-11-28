@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .models import MissionProgress, UserProfile
+from .models import MicroCheckProgress, MissionProgress, SectionProgress, UserProfile
 
 RANKS = [
     (0, "Padawan Pod"),
@@ -75,6 +75,9 @@ class ProgressDB:
                 conn.execute("ALTER TABLE state ADD COLUMN accumulated_seconds INTEGER NOT NULL DEFAULT 0")
             if "failed_checks" not in cols:
                 conn.execute("ALTER TABLE state ADD COLUMN failed_checks INTEGER NOT NULL DEFAULT 0")
+            if "active_assisted" not in cols:
+                # 1 once a hint, solution reveal or forced Mentor was used during the active attempt.
+                conn.execute("ALTER TABLE state ADD COLUMN active_assisted INTEGER NOT NULL DEFAULT 0")
 
             conn.execute("INSERT OR IGNORE INTO state (id, streak_days) VALUES (1, 0)")
             conn.execute(
@@ -91,6 +94,49 @@ class ProgressDB:
                 )
                 """
             )
+            self._migrate_gating(conn)
+
+    def _migrate_gating(self, conn: sqlite3.Connection) -> None:
+        """Additive tables for section gating. Never alters or drops existing data."""
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS section_progress (
+                chapter INTEGER PRIMARY KEY,
+                quiz_attempts INTEGER NOT NULL DEFAULT 0,
+                quiz_best_pct INTEGER NOT NULL DEFAULT 0,
+                quiz_passed_at TEXT,
+                review_attempts INTEGER NOT NULL DEFAULT 0,
+                review_passed_at TEXT,
+                checkpoint_passed_at TEXT,
+                tested_out INTEGER NOT NULL DEFAULT 0,
+                cleared_at TEXT
+            )
+            """
+        )
+        had_microchecks = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mission_microchecks'"
+        ).fetchone()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS mission_microchecks (
+                mission_id TEXT PRIMARY KEY,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                passed_at TEXT,
+                source TEXT NOT NULL DEFAULT 'quiz'
+            )
+            """
+        )
+        if not had_microchecks:
+            # Missions finished before gating existed keep their standing: their micro-check is
+            # credited as 'legacy' so existing learners are not sent back through every lab.
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO mission_microchecks (mission_id, passed_at, source)
+                SELECT mission_id, COALESCE(completed_at, ?), 'legacy'
+                FROM mission_progress WHERE completed = 1
+                """,
+                (datetime.now(timezone.utc).isoformat(),),
+            )
 
     def set_active_mission(self, mission_id: str | None) -> str:
         now = datetime.now(timezone.utc).isoformat()
@@ -99,12 +145,130 @@ class ProgressDB:
                 """
                 UPDATE state
                 SET active_mission_id = ?, active_started_at = ?, paused_at = NULL, accumulated_seconds = 0,
-                    failed_checks = 0
+                    failed_checks = 0, active_assisted = 0
                 WHERE id = 1
                 """,
                 (mission_id, now if mission_id else None),
             )
         return now
+
+    def mark_active_assisted(self, mission_id: str) -> None:
+        """Flag the current attempt of `mission_id` as assisted (hint, solution reveal, forced Mentor)."""
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE state SET active_assisted = 1 WHERE id = 1 AND active_mission_id = ?",
+                (mission_id,),
+            )
+
+    def is_attempt_unassisted(self, mission_id: str) -> bool:
+        """True when `mission_id` is the active mission and no help was used since it was (re)started."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT active_mission_id, active_assisted FROM state WHERE id = 1").fetchone()
+            return bool(row and row["active_mission_id"] == mission_id and not row["active_assisted"])
+
+    # ------------------------------------------------------------------ section gating
+    def get_section_progress(self) -> dict[int, SectionProgress]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM section_progress").fetchall()
+        return {
+            r["chapter"]: SectionProgress(
+                chapter=r["chapter"],
+                quiz_attempts=r["quiz_attempts"],
+                quiz_best_pct=r["quiz_best_pct"],
+                quiz_passed_at=r["quiz_passed_at"],
+                review_attempts=r["review_attempts"],
+                review_passed_at=r["review_passed_at"],
+                checkpoint_passed_at=r["checkpoint_passed_at"],
+                tested_out=bool(r["tested_out"]),
+                cleared_at=r["cleared_at"],
+            )
+            for r in rows
+        }
+
+    def _ensure_section(self, conn: sqlite3.Connection, chapter: int) -> None:
+        conn.execute("INSERT OR IGNORE INTO section_progress (chapter) VALUES (?)", (chapter,))
+
+    def record_quiz_attempt(self, chapter: int, score_pct: int, passed: bool) -> SectionProgress:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            self._ensure_section(conn, chapter)
+            conn.execute(
+                """
+                UPDATE section_progress
+                SET quiz_attempts = quiz_attempts + 1,
+                    quiz_best_pct = MAX(quiz_best_pct, ?),
+                    quiz_passed_at = COALESCE(quiz_passed_at, CASE WHEN ? THEN ? END)
+                WHERE chapter = ?
+                """,
+                (score_pct, int(passed), now, chapter),
+            )
+        return self.get_section_progress()[chapter]
+
+    def record_review_attempt(self, chapter: int, passed: bool) -> SectionProgress:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            self._ensure_section(conn, chapter)
+            conn.execute(
+                """
+                UPDATE section_progress
+                SET review_attempts = review_attempts + 1,
+                    review_passed_at = COALESCE(review_passed_at, CASE WHEN ? THEN ? END)
+                WHERE chapter = ?
+                """,
+                (int(passed), now, chapter),
+            )
+        return self.get_section_progress()[chapter]
+
+    def record_checkpoint_pass(self, chapter: int, tested_out: bool) -> None:
+        """Record an unassisted checkpoint pass; `tested_out` when practice missions were skipped."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            self._ensure_section(conn, chapter)
+            conn.execute(
+                """
+                UPDATE section_progress
+                SET checkpoint_passed_at = COALESCE(checkpoint_passed_at, ?),
+                    tested_out = CASE WHEN checkpoint_passed_at IS NULL THEN ? ELSE tested_out END
+                WHERE chapter = ?
+                """,
+                (now, int(tested_out), chapter),
+            )
+
+    def mark_section_cleared(self, chapter: int) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            self._ensure_section(conn, chapter)
+            conn.execute(
+                "UPDATE section_progress SET cleared_at = COALESCE(cleared_at, ?) WHERE chapter = ?",
+                (now, chapter),
+            )
+
+    def get_microchecks(self) -> dict[str, MicroCheckProgress]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM mission_microchecks").fetchall()
+        return {
+            r["mission_id"]: MicroCheckProgress(
+                mission_id=r["mission_id"], attempts=r["attempts"], passed_at=r["passed_at"], source=r["source"]
+            )
+            for r in rows
+        }
+
+    def record_microcheck_attempt(self, mission_id: str, passed: bool) -> MicroCheckProgress:
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO mission_microchecks (mission_id, source) VALUES (?, 'quiz')", (mission_id,)
+            )
+            conn.execute(
+                """
+                UPDATE mission_microchecks
+                SET attempts = attempts + 1,
+                    passed_at = COALESCE(passed_at, CASE WHEN ? THEN ? END)
+                WHERE mission_id = ?
+                """,
+                (int(passed), now, mission_id),
+            )
+        return self.get_microchecks()[mission_id]
 
     def bump_failed_checks(self) -> int:
         """Count a failed `cka check` for the active mission (feeds the Mentor's stuck detector)."""
@@ -192,6 +356,7 @@ class ProgressDB:
                 """,
                 (mission_id, json.dumps(hints)),
             )
+        self.mark_active_assisted(mission_id)
         return hints
 
     def record_attempt(

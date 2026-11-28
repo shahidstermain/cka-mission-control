@@ -9,7 +9,8 @@ difficulty: "exam"
 par_minutes: 14
 xp: 320
 exam_mode: true
-pass_percentage: 80
+checkpoint: true
+pass_percentage: 66
 story: |
   CHAPTER 9 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 14-minute clock!
   Diagnose and repair a multi-layer outage in namespace `ckpt-09` and on `cka-worker`:

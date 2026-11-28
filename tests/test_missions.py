@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 from cka_labs.loader import PROJECT_ROOT, get_primer_for_chapter, load_missions, resolve_learn_path
+from cka_labs.quiz_bank import QUIZ_POOLS
 from cka_labs.verifier import CHECK_REGISTRY
 
 
@@ -144,4 +145,16 @@ def test_chapters_1_to_9_end_with_an_exam_checkpoint():
         ch_missions = [m for m in missions if m.chapter == ch]
         assert any(m.exam_mode for m in ch_missions), f"Chapter {ch} has no exam_mode checkpoint mission"
         assert ch_missions[-1].exam_mode, f"Chapter {ch}'s final mission should be its exam checkpoint"
+        checkpoints = [m for m in ch_missions if m.checkpoint]
+        assert checkpoints == [ch_missions[-1]], f"Chapter {ch} needs exactly one checkpoint, ordered last"
+        assert checkpoints[0].pass_percentage == 66, f"Chapter {ch} checkpoint must use the CKA 66% pass mark"
+        orders = [m.order for m in ch_missions]
+        assert len(set(orders)) == len(orders), f"Chapter {ch} has duplicate mission orders"
+
+
+def test_only_chapters_1_to_9_have_checkpoints_and_every_chapter_has_a_quiz_pool():
+    missions = load_missions()
+    assert all(m.exam_mode for m in missions if m.checkpoint)
+    assert not [m.id for m in missions if m.checkpoint and m.chapter > 9]
+    assert {m.chapter for m in missions} <= set(QUIZ_POOLS)
 

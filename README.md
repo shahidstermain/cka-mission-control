@@ -20,7 +20,7 @@
 [Docs](docs/) ·
 [Contributing](CONTRIBUTING.md)
 
-New to Kubernetes? Follow the **[Learn → Practice → Exam learning path](docs/learning-path.md)** (chapter primers, self-check quizzes, guided labs, and timed checkpoints).
+New to Kubernetes? Follow the **[Learn → Practice → Exam learning path](docs/learning-path.md)** (chapter primers, graded quizzes and micro-checks, guided labs, and timed checkpoints; each chapter unlocks the next, see [sections and gating](docs/sections-and-gating.md)).
 
 </div>
 

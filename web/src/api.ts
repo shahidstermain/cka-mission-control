@@ -1,3 +1,5 @@
+import type { QuizKind } from "./types";
+
 /** Thin typed wrapper over the Mission Control REST API; surfaces FastAPI `detail` messages as Errors. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
@@ -15,7 +17,29 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const post = <T>(path: string): Promise<T> => api<T>(path, { method: "POST" });
+export const post = <T>(path: string, body?: unknown): Promise<T> =>
+  api<T>(
+    path,
+    body === undefined
+      ? { method: "POST" }
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
+
+/** REST paths for each graded knowledge-check kind (chapter quiz, spaced review, mission micro-check). */
+export function quizPath(kind: QuizKind, key: string): string {
+  switch (kind) {
+    case "chapter":
+      return `/api/quiz/${key}`;
+    case "review":
+      return `/api/review/${key}`;
+    case "microcheck":
+      return `/api/microcheck/${encodeURIComponent(key)}`;
+    default: {
+      const unreachable: never = kind;
+      throw new Error(`Unknown quiz kind: ${String(unreachable)}`);
+    }
+  }
+}
 
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 

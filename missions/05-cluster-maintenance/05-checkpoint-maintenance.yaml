@@ -9,7 +9,8 @@ difficulty: "exam"
 par_minutes: 12
 xp: 280
 exam_mode: true
-pass_percentage: 80
+checkpoint: true
+pass_percentage: 66
 story: |
   CHAPTER 5 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 12-minute clock!
   Complete all three cluster maintenance tasks:

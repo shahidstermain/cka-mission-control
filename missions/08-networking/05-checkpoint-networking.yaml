@@ -9,7 +9,8 @@ difficulty: "exam"
 par_minutes: 12
 xp: 280
 exam_mode: true
-pass_percentage: 75
+checkpoint: true
+pass_percentage: 66
 story: |
   CHAPTER 8 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 12-minute clock!
   Complete both networking tasks in namespace `ckpt-08` (unless cluster-scoped):

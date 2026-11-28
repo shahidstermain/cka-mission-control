@@ -71,6 +71,8 @@ class Mission(BaseModel):
     par_minutes: int = 8
     xp: int = 150
     exam_mode: bool = False
+    # The chapter's gate exam: must be exam_mode and the last mission of its chapter.
+    checkpoint: bool = False
     pass_percentage: int = 100
     story: str
     # Honest disclosure when grading is spec-only (e.g. no Ingress controller installed)
@@ -107,6 +109,8 @@ class VerificationResult(BaseModel):
     elapsed_seconds: int = 0
     overtime: bool = False
     objectives: list[ObjectiveResult]
+    # Learner-facing pointer to what unlocks next (micro-check, quiz, next section), if any.
+    next_step: str | None = None
 
 
 class MissionProgress(BaseModel):
@@ -118,6 +122,57 @@ class MissionProgress(BaseModel):
     hints_unlocked: list[int] = Field(default_factory=list)
     xp_earned: int = 0
     completed_at: str | None = None
+
+
+class QuizQuestion(BaseModel):
+    """A multiple-choice question with a 0-based answer index and a one-line explanation.
+
+    `see` names the primer heading to re-read when the learner answers wrong.
+    """
+
+    prompt: str
+    options: list[str] = Field(min_length=3, max_length=5)
+    answer_index: int = Field(ge=0)
+    explanation: str
+    see: str | None = None
+
+
+class ChapterQuiz(BaseModel):
+    """A chapter's question pool; each graded attempt draws a subset (see `cka_labs/quizzes.py`)."""
+
+    chapter: int
+    title: str
+    questions: list[QuizQuestion] = Field(min_length=3)
+
+
+def Q(prompt: str, options: list[str], answer: str, explanation: str, see: str | None = None) -> QuizQuestion:
+    """Compact constructor for question banks; `answer` is the option letter ('a'..'e')."""
+    return QuizQuestion(
+        prompt=prompt, options=options, answer_index="abcde".index(answer), explanation=explanation, see=see
+    )
+
+
+class SectionProgress(BaseModel):
+    """Persisted gate state for one chapter (see `cka_labs/gating.py`)."""
+
+    chapter: int
+    quiz_attempts: int = 0
+    quiz_best_pct: int = 0
+    quiz_passed_at: str | None = None
+    review_attempts: int = 0
+    review_passed_at: str | None = None
+    checkpoint_passed_at: str | None = None
+    tested_out: bool = False
+    cleared_at: str | None = None
+
+
+class MicroCheckProgress(BaseModel):
+    """Persisted state of a mission's 2-question micro-check. `source` is 'quiz' or 'legacy'."""
+
+    mission_id: str
+    attempts: int = 0
+    passed_at: str | None = None
+    source: str = "quiz"
 
 
 class UserProfile(BaseModel):

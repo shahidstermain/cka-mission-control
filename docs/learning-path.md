@@ -2,7 +2,7 @@
 
 K8s Mission Control turns Kubernetes mastery into a three-part loop that repeats in every chapter:
 
-1. **LEARN**: read the chapter primer in `docs/learn/` (or run `cka learn <chapter>` in your terminal) to build the mental model from zero — why the objects exist, how the control loop reconciles state, diagrams, and the few commands that matter. Then take the quick self-check quiz (`cka quiz <chapter>`).
+1. **LEARN**: read the chapter primer in `docs/learn/` (or run `cka learn <chapter>` in your terminal) to build the mental model from zero — why the objects exist, how the control loop reconciles state, diagrams, and the few commands that matter. Then take the graded chapter quiz (`cka quiz <chapter>`, 80% to pass, recorded).
 2. **PRACTICE**: run the chapter's guided hands-on missions (`cka start <id>`), use `cka mentor` if you get stuck, and verify against the live 3-node cluster (`cka check`).
 3. **EXAM**: pass the chapter's timed **Checkpoint Exam** (`exam_mode: true`, hints locked, hard clock) before moving on — then finish with Chapter 10 Lightning Labs and Chapter 11 Full Mock Exams.
 
