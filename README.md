@@ -58,39 +58,32 @@ K8s Mission Control gives you exactly that, locally and for free:
 | **Self-testing missions** | Every mission ships a reference solution; `cka selftest` proves it's solvable and gradable on a live cluster. |
 | **Honest by design** | Missions that can only be graded on the spec (e.g. no ingress controller installed) say so in a `grading_note`. |
 
-## 🚀 Quick start
+## 🚀 Start here (one command, Mac)
 
-**Requirements:** macOS · Homebrew · Python 3.11+ · Node 18+ · `podman`, `kind`, `kubectl`, `helm` (default VM: 4 CPU / 6 GB RAM / 30 GB disk).
-
-```bash
-brew install podman kind kubectl helm
-
-git clone https://github.com/shahidstermain/cka-mission-control.git
-cd cka-mission-control
-
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e '.[dev]'
-
-(cd web && npm install && npm run build)   # dashboard bundle (served by `cka ui`)
-
-eval "$(cka env)"        # exam-style shell: alias k, $do, $now, $CKA_WS, nssh; selects kind-cka
-cka cluster up           # first run pulls images: creates the VM, 3 nodes, Calico, Metrics Server...
-cka list                 # see the campaign
-cka start 01-imperative-launchpad
-```
-
-Do the mission in your terminal, then:
+Paste this into Terminal. It installs Homebrew and the lab tools if you don't have them, downloads the course, creates the cluster, and opens the dashboard. The only thing macOS may ask for is your password, once, on the first run.
 
 ```bash
-cka check                # grade your cluster
-cka mentor               # stuck? get coached
-cka hint 1               # nudge (free)
-cka pause                # done for today: freeze timer, hibernate cluster
+curl -fsSL https://raw.githubusercontent.com/shahidstermain/cka-mission-control/main/scripts/install-mac.sh | bash
 ```
 
-Prefer a UI? Run `cka ui` and open **http://localhost:3847**.
+When it finishes, your browser opens **http://127.0.0.1:3847**. A **Start K8s Mission Control** icon is on your Desktop: double-click that next time. It wakes the cluster and opens the dashboard. Nothing else to configure.
 
-Full walkthrough: **[docs/getting-started.md](docs/getting-started.md)** · Problems? **[docs/troubleshooting.md](docs/troubleshooting.md)**
+First run takes several minutes (it downloads Kubernetes images). Later runs take about a minute while the virtual machine wakes up. Click **Pause & Exit** in the dashboard when you stop; that freezes the exam timer and gives back about 6 GB of RAM.
+
+Need about 8 GB of RAM and 15 GB of free disk. Apple silicon and Intel Macs both work.
+
+Then, in a new Terminal tab:
+
+```bash
+eval "$(cka env)"                       # alias k, $do, $now, $CKA_WS, nssh
+cka start 01-imperative-launchpad       # your first mission
+cka check                               # grade the live cluster
+cka mentor                              # stuck? get coached
+```
+
+Already cloned the repo? Double-click `Start K8s Mission Control.command`, or run `./scripts/install-mac.sh`. Pass `--update` to pull the latest missions and rebuild.
+
+Manual install, Linux, and a full walkthrough: **[docs/getting-started.md](docs/getting-started.md)** · Problems? **[docs/troubleshooting.md](docs/troubleshooting.md)**
 
 ## 🧭 The Mentor
 

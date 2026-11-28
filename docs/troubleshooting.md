@@ -1,5 +1,17 @@
 # Troubleshooting
 
+## The one-command installer
+
+Re-run it. Every step that already succeeded is skipped:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shahidstermain/cka-mission-control/main/scripts/install-mac.sh | bash
+```
+
+Or double-click **Start K8s Mission Control** on the Desktop. If the window closed before you could read an error, open `~/.cka-mission-control/ui.log` and scroll the Terminal scrollback. The installer stops on the first real failure and tells you to run it again.
+
+`cka` lands on your PATH via `~/.local/bin`. Open a new Terminal tab if the current one was already open when you installed.
+
 ## Quick diagnosis
 
 ```bash

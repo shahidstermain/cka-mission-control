@@ -1,6 +1,16 @@
 # Getting started
 
-This takes you from zero to your first graded mission. Budget 15-20 minutes, mostly image pulls on the first `cka cluster up`.
+On a Mac, you do not need to install anything by hand. Paste this into Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shahidstermain/cka-mission-control/main/scripts/install-mac.sh | bash
+```
+
+That command installs Homebrew (if needed), Podman, Kind, kubectl, Helm, Python and Node, clones the lab to `~/cka-mission-control`, builds the dashboard, creates the 3-node cluster, and opens http://127.0.0.1:3847. It also puts **Start K8s Mission Control** on your Desktop. Double-click that icon every time you want to study.
+
+The first run takes several minutes and may ask for your Mac password once. Running it again only wakes the cluster. `./scripts/install-mac.sh --update` pulls new missions and rebuilds. Your progress and any Podman machine you already have are left in place.
+
+The steps below are the same work, done one command at a time. Use them on Linux, or when you want to see each piece.
 
 ## 1. Prerequisites
 
