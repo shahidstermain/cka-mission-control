@@ -3,16 +3,15 @@ chapter: 9
 chapter_title: "Troubleshooting"
 order: 2
 title: "Control Plane Outage (Broken Static Pod)"
-learn: "docs/learn/09-troubleshooting.md"
 cka_domain: "Troubleshooting"
 difficulty: "advanced"
 par_minutes: 10
 xp: 300
 story: |
-  RED ALERT! Newly created pods are stuck in `Pending` forever because `kube-scheduler` on `cka-control-plane`
-  is crashing! Someone pushed a bad flag (`--bogus-flag=true`) to `/etc/kubernetes/manifests/kube-scheduler.yaml`.
-  Diagnose the control plane static pod on `cka-control-plane`, remove the invalid flag, wait for `kube-scheduler`
-  to recover, and verify pod `canary-pod` (`nginx:1.27-alpine`) in `lab-09-cp` gets scheduled and runs!
+  RED ALERT: The control plane scheduler is completely broken!
+  Someone corrupted `/etc/kubernetes/manifests/kube-scheduler.yaml` on `cka-control-plane` with an invalid flag `--bogus-flag=true`.
+  Because node actions run BEFORE manifests in K8s Mission Control, pod `canary-pod` in `lab-09-cp` is trapped in `Pending`!
+  SSH into `cka-control-plane` (`cka ssh cka-control-plane`), remove the bad flag from the static pod manifest, wait for kubelet to restart `kube-scheduler`, and verify `canary-pod` gets scheduled and becomes Ready!
 namespace: "lab-09-cp"
 setup:
   namespaces: ["lab-09-cp"]
@@ -23,7 +22,9 @@ setup:
         sed -i 's|- kube-scheduler|- kube-scheduler\n    - --bogus-flag=true|' /etc/kubernetes/manifests/kube-scheduler.yaml
       cleanup_command: |
         if [ -f /tmp/kube-scheduler.yaml.bak ]; then
-          mv /tmp/kube-scheduler.yaml.bak /etc/kubernetes/manifests/kube-scheduler.yaml
+          mv -f /tmp/kube-scheduler.yaml.bak /etc/kubernetes/manifests/kube-scheduler.yaml
+        else
+          sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml 2>/dev/null || true
         fi
   manifests:
     - |
@@ -53,21 +54,16 @@ objectives:
         namespace: "lab-09-cp"
 hints:
   - tier: 1
-    text: "Check `kubectl get pods -n kube-system` — `kube-scheduler-cka-control-plane` will be failing/restarting."
+    text: "Check `kubectl -n kube-system get pods` — `kube-scheduler` is CrashLooping or missing."
   - tier: 2
-    text: "Exec into `cka-control-plane` (`podman exec -it cka-control-plane sh`) and inspect `/etc/kubernetes/manifests/kube-scheduler.yaml`."
+    text: "Run `cka ssh cka-control-plane` and inspect `/etc/kubernetes/manifests/kube-scheduler.yaml`."
   - tier: 3
     text: |
       ```bash
       podman exec cka-control-plane sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml
       ```
-      Kubelet automatically restarts the static pod within ~15 seconds.
 solution_md: |
-  ### Control Plane Recovery
-  When `kube-scheduler` or `kube-controller-manager` fails, check `/etc/kubernetes/manifests/*.yaml` and `crictl ps -a` / `crictl logs` on the control-plane node.
+  ### Static Pod Troubleshooting
+  Kubelet restarts static pods automatically within 10–15s when `/etc/kubernetes/manifests/*.yaml` files are edited.
 solution_script: |
-  podman exec cka-control-plane sh -c "sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml"
-  for i in $(seq 1 30); do
-    kubectl --context kind-cka -n lab-09-cp get pod canary-pod -o jsonpath='{.status.phase}' 2>/dev/null | grep -q Running && break
-    sleep 3
-  done
+  podman exec cka-control-plane sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml

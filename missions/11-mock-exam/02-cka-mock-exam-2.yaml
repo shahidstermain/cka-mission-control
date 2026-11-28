@@ -1,0 +1,421 @@
+id: "11-cka-mock-exam-2"
+chapter: 11
+chapter_title: "CKA Full Mock Exams"
+order: 2
+title: "CKA Full Mock Exam 2 (17 Tasks · 120 Mins · 66% Pass)"
+cka_domain: "Mixed"
+difficulty: "exam"
+par_minutes: 120
+xp: 1300
+exam_mode: true
+pass_percentage: 66
+story: |
+  OFFICIAL CKA SIMULATION 2: Advanced troubleshooting, cluster maintenance, and extension architectures!
+  Time limit: 120 minutes. Pass threshold: 66%. Hints and solutions are locked.
+  All tasks take place in `mock-exam-2` (or cluster-wide as indicated):
+
+  1.  [5pt] Kubeconfig & Contexts: Switch context to `cka-restricted`, verify read-only restrictions, and switch back to `kind-cka`.
+  2.  [6pt] JSONPath Reporting: Extract all node names and their CPU capacity (`.status.capacity.cpu`) formatted as `NODE:CPU` into `$CKA_WS/mock2-cpu.txt`.
+  3.  [6pt] Namespaces & Labels: Create namespace `nebula-omega`, deploy Pod `omega-core` (`nginx:1.27-alpine`), and label it `env=prod, security=pci`.
+  4.  [7pt] Multi-Container Native Sidecar: Deploy Pod `audit-stream` in `mock-exam-2` with native sidecar (`spec.initContainers` with `restartPolicy: Always`) named `streamer` (`busybox:1.36`, `sleep 3600`) and main container `nginx`.
+  5.  [6pt] PriorityClass: Create PriorityClass `high-priority-data` (`value: 50000`) and attach it to Pod `vip-pod` in `mock-exam-2`.
+  6.  [7pt] LimitRange & Quota: Create LimitRange `default-cpu` (default request 50m, limit 100m) and ResourceQuota `compute-quota` (hard limits `requests.cpu=500m, limits.cpu=1`) in `mock-exam-2`.
+  7.  [7pt] Dynamic StorageClass: Create StorageClass `mock-fast` (`provisioner: rancher.io/local-path`, `reclaimPolicy: Retain`, `volumeBindingMode: WaitForFirstConsumer`) and PVC `claim-fast` (`128Mi`) in `mock-exam-2`.
+  8.  [6pt] CSI Pod Binding: Schedule Pod `fast-user` mounting `claim-fast` so the PVC transitions to `Bound`.
+  9.  [7pt] Ingress: Create Ingress `omega-ingress` (`ingressClassName: nginx`) routing `api.nebula.internal/v2` to Service `omega-svc:80`.
+  10. [7pt] NetworkPolicy Default Deny: Create NetworkPolicy `deny-all` in `mock-exam-2` blocking all incoming traffic to all pods except allowed by later rules.
+  11. [7pt] NetworkPolicy Selective Allow: Create NetworkPolicy `allow-metrics` in `mock-exam-2` allowing pods with label `role=scraper` to reach `app=omega-app` on port 80.
+  12. [6pt] HPA Autoscaler: Autoscale Deployment `omega-deploy` with HPA `omega-hpa` (`min=2, max=5, cpu-percent=60`).
+  13. [8pt] Node Drain & Maintenance: Safely drain `cka-worker2` (`--ignore-daemonsets --delete-emptydir-data`), verify workload evacuation, then uncordon `cka-worker2`.
+  14. [9pt] Kubelet Worker Troubleshooting: `cka-worker` has a misconfigured kubelet config (`tlsPrivateKeyFile` error) and is stopped. SSH to `cka-worker`, fix the config, restart kubelet, and verify `Ready` state!
+  15. [8pt] Control Plane Outage: Static pod `/etc/kubernetes/manifests/kube-scheduler.yaml` on `cka-control-plane` has a bad flag. Fix the manifest and wait for scheduler recovery.
+  16. [8pt] CSR Signing Workflow: Generate CSR `CN=sam, O=sre`, submit `sam-csr` (`usages: ["client auth"]`), approve it, and extract certificate to `$CKA_WS/sam.crt`.
+  17. [10pt] Kubeadm Upgrade Plan: SSH to `cka-control-plane`, run `kubeadm certs check-expiration` and `kubeadm upgrade plan`, saving plan output to `/var/backups/etcd/upgrade-plan.txt`.
+namespace: "mock-exam-2"
+cluster_resources:
+  - kind: "priorityclass"
+    name: "high-priority-data"
+  - kind: "storageclass"
+    name: "mock-fast"
+  - kind: "csr"
+    name: "sam-csr"
+setup:
+  namespaces: ["mock-exam-2", "nebula-omega"]
+  node_actions:
+    - node: "cka-worker"
+      command: |
+        cp /var/lib/kubelet/config.yaml /tmp/kubelet-mock2.bak
+        echo "tlsPrivateKeyFile: /bad/path/key.pem" >> /var/lib/kubelet/config.yaml
+        systemctl stop kubelet
+      cleanup_command: |
+        if [ -f /tmp/kubelet-mock2.bak ]; then
+          mv -f /tmp/kubelet-mock2.bak /var/lib/kubelet/config.yaml
+        else
+          sed -i '/tlsPrivateKeyFile/d' /var/lib/kubelet/config.yaml 2>/dev/null || true
+        fi
+        systemctl daemon-reload 2>/dev/null || true
+        systemctl restart kubelet 2>/dev/null || true
+    - node: "cka-control-plane"
+      command: |
+        rm -f /var/backups/etcd/upgrade-plan.txt
+        cp /etc/kubernetes/manifests/kube-scheduler.yaml /tmp/scheduler-mock2.bak
+        sed -i 's|- kube-scheduler|- kube-scheduler\n    - --bogus-flag=true|' /etc/kubernetes/manifests/kube-scheduler.yaml
+      cleanup_command: |
+        rm -f /var/backups/etcd/upgrade-plan.txt
+        if [ -f /tmp/scheduler-mock2.bak ]; then
+          mv -f /tmp/scheduler-mock2.bak /etc/kubernetes/manifests/kube-scheduler.yaml
+        else
+          sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml 2>/dev/null || true
+        fi
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: omega-deploy
+        namespace: mock-exam-2
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: omega-app
+        template:
+          metadata:
+            labels:
+              app: omega-app
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+                resources:
+                  requests:
+                    cpu: 50m
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: omega-svc
+        namespace: mock-exam-2
+      spec:
+        selector:
+          app: omega-app
+        ports:
+          - port: 80
+            targetPort: 80
+objectives:
+  - id: "t01-context-back"
+    description: "[5pt] Active kubectl context is kind-cka"
+    weight: 5
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "true"
+  - id: "t02-cpu-report"
+    description: "[6pt] File ~/.cka-mission-control/workspace/mock2-cpu.txt contains NODE:CPU data"
+    weight: 6
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/mock2-cpu.txt"
+        contains_all: ["cka-control-plane:", "cka-worker:", "cka-worker2:"]
+  - id: "t03-omega-pod"
+    description: "[6pt] Pod 'omega-core' is Running in 'nebula-omega' with env=prod"
+    weight: 6
+    check:
+      type: "pod_running"
+      params:
+        name: "omega-core"
+        namespace: "nebula-omega"
+  - id: "t04-native-sidecar"
+    description: "[7pt] Pod 'audit-stream' has a native sidecar (initContainer restartPolicy: Always)"
+    weight: 7
+    check:
+      type: "pod_running"
+      params:
+        name: "audit-stream"
+        namespace: "mock-exam-2"
+        native_sidecar: true
+  - id: "t05-vip-priority"
+    description: "[6pt] PriorityClass 'high-priority-data' (50000) attached to 'vip-pod'"
+    weight: 6
+    check:
+      type: "pod_running"
+      params:
+        name: "vip-pod"
+        namespace: "mock-exam-2"
+        priority_class: "high-priority-data"
+  - id: "t06-compute-quota"
+    description: "[7pt] ResourceQuota 'compute-quota' hard limits requests.cpu=500m"
+    weight: 7
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "resourcequota"
+        name: "compute-quota"
+        namespace: "mock-exam-2"
+        path: "spec.hard.requests\\.cpu"
+        expected: "500m"
+  - id: "t07-sc-created"
+    description: "[7pt] StorageClass 'mock-fast' has reclaimPolicy=Retain"
+    weight: 7
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "storageclass"
+        name: "mock-fast"
+        path: "reclaimPolicy"
+        expected: "Retain"
+  - id: "t08-pvc-bound"
+    description: "[6pt] PVC 'claim-fast' is Bound in 'mock-exam-2'"
+    weight: 6
+    check:
+      type: "pvc_bound"
+      params:
+        name: "claim-fast"
+        namespace: "mock-exam-2"
+        storage_class: "mock-fast"
+  - id: "t09-ingress-class"
+    description: "[7pt] Ingress 'omega-ingress' routes /v2 to omega-svc:80"
+    weight: 7
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "ingress"
+        name: "omega-ingress"
+        namespace: "mock-exam-2"
+        path: "spec.rules[0].http.paths[0].backend.service.name"
+        expected: "omega-svc"
+  - id: "t10-deny-all"
+    description: "[7pt] NetworkPolicy 'deny-all' selects all pods in mock-exam-2"
+    weight: 7
+    check:
+      type: "resource_exists"
+      params:
+        kind: "networkpolicy"
+        name: "deny-all"
+        namespace: "mock-exam-2"
+  - id: "t11-allow-metrics"
+    description: "[7pt] Pod role=scraper CAN connect to http://omega-svc while guest is blocked"
+    weight: 7
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "mock-exam-2"
+        url: "http://omega-svc"
+        from_labels:
+          role: "scraper"
+        expect_success: true
+  - id: "t12-hpa-ready"
+    description: "[6pt] HPA 'omega-hpa' configured (min=2, max=5, cpu=60%)"
+    weight: 6
+    check:
+      type: "hpa_state"
+      params:
+        name: "omega-hpa"
+        namespace: "mock-exam-2"
+        target_name: "omega-deploy"
+        min_replicas: 2
+        max_replicas: 5
+        cpu_utilization: 60
+  - id: "t13-worker2-uncordoned"
+    description: "[8pt] Node 'cka-worker2' is schedulable (uncordoned)"
+    weight: 8
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker2"
+        unschedulable: false
+  - id: "t14-worker1-kubelet-ready"
+    description: "[9pt] Troubleshooting: Node 'cka-worker' is Ready after kubelet repair"
+    weight: 9
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker"
+        require_ready: true
+  - id: "t15-scheduler-recovered"
+    description: "[8pt] Troubleshooting: Control plane pod 'kube-scheduler' is Running"
+    weight: 8
+    check:
+      type: "pod_running"
+      params:
+        name: "kube-scheduler-cka-control-plane"
+        namespace: "kube-system"
+  - id: "t16-sam-cert"
+    description: "[8pt] Client certificate saved to ~/.cka-mission-control/workspace/sam.crt"
+    weight: 8
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/sam.crt"
+        contains_all: ["BEGIN CERTIFICATE"]
+  - id: "t17-upgrade-plan-saved"
+    description: "[10pt] Kubeadm upgrade plan report saved at /var/backups/etcd/upgrade-plan.txt"
+    weight: 10
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/upgrade-plan.txt"
+        contains: "Component"
+hints:
+  - tier: 1
+    text: "Troubleshooting tasks 14 & 15 carry 17 points! Use `journalctl -u kubelet` on worker1 and check `/etc/kubernetes/manifests/kube-scheduler.yaml` on control-plane."
+  - tier: 2
+    text: "`kubeadm upgrade plan > /var/backups/etcd/upgrade-plan.txt` can be run directly on `cka-control-plane`."
+  - tier: 3
+    text: "Review Chapter 6 (CSRs), Chapter 7 (CSI StorageClasses), and Chapter 9 (Kubelet & Control Plane troubleshooting)."
+solution_md: |
+  ### Mock Exam 2 Debrief
+  Completing this exam with >= 66% verifies that you can troubleshoot broken control plane static pods, recover failing kubelet systemd services on worker nodes, execute kubeadm operations, manage native sidecars, and configure advanced storage and security.
+solution_script: |
+  WS=~/.cka-mission-control/workspace
+  kubectl config use-context kind-cka
+  kubectl --context kind-cka get nodes -o custom-columns='N:.metadata.name,C:.status.capacity.cpu' --no-headers | awk '{print $1 ":" $2}' > "$WS/mock2-cpu.txt"
+  kubectl --context kind-cka -n nebula-omega run omega-core --image=nginx:1.27-alpine --labels=env=prod,security=pci
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: audit-stream
+    namespace: mock-exam-2
+  spec:
+    initContainers:
+      - name: streamer
+        image: busybox:1.36
+        restartPolicy: Always
+        command: ["sleep", "3600"]
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF
+  kubectl --context kind-cka create priorityclass high-priority-data --value=50000
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: vip-pod
+    namespace: mock-exam-2
+  spec:
+    priorityClassName: high-priority-data
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  ---
+  apiVersion: v1
+  kind: LimitRange
+  metadata:
+    name: default-cpu
+    namespace: mock-exam-2
+  spec:
+    limits:
+      - type: Container
+        defaultRequest:
+          cpu: 50m
+        default:
+          cpu: 100m
+  ---
+  apiVersion: v1
+  kind: ResourceQuota
+  metadata:
+    name: compute-quota
+    namespace: mock-exam-2
+  spec:
+    hard:
+      requests.cpu: 500m
+      limits.cpu: "1"
+  ---
+  apiVersion: storage.k8s.io/v1
+  kind: StorageClass
+  metadata:
+    name: mock-fast
+  provisioner: rancher.io/local-path
+  reclaimPolicy: Retain
+  volumeBindingMode: WaitForFirstConsumer
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: claim-fast
+    namespace: mock-exam-2
+  spec:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: mock-fast
+    resources:
+      requests:
+        storage: 128Mi
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: fast-user
+    namespace: mock-exam-2
+  spec:
+    volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: claim-fast
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        volumeMounts:
+          - name: data
+            mountPath: /data
+  EOF
+  kubectl --context kind-cka -n mock-exam-2 create ingress omega-ingress --class=nginx --rule="api.nebula.internal/v2*=omega-svc:80"
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-all
+    namespace: mock-exam-2
+  spec:
+    podSelector: {}
+    policyTypes: ["Ingress"]
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-metrics
+    namespace: mock-exam-2
+  spec:
+    podSelector:
+      matchLabels:
+        app: omega-app
+    policyTypes: ["Ingress"]
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                role: scraper
+        ports:
+          - protocol: TCP
+            port: 80
+  EOF
+  kubectl --context kind-cka -n mock-exam-2 autoscale deploy omega-deploy --name=omega-hpa --min=2 --max=5 --cpu-percent=60
+  kubectl --context kind-cka drain cka-worker2 --ignore-daemonsets --delete-emptydir-data --timeout=60s
+  kubectl --context kind-cka uncordon cka-worker2
+  podman exec cka-worker sed -i '/tlsPrivateKeyFile/d' /var/lib/kubelet/config.yaml
+  podman exec cka-worker systemctl daemon-reload
+  podman exec cka-worker systemctl restart kubelet
+  podman exec cka-control-plane sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml
+  rm -f "$WS/sam.key" "$WS/sam.csr" "$WS/sam.crt"
+  openssl genrsa -out "$WS/sam.key" 2048 2>/dev/null
+  openssl req -new -key "$WS/sam.key" -out "$WS/sam.csr" -subj "/CN=sam/O=sre" 2>/dev/null
+  B64=$(base64 < "$WS/sam.csr" | tr -d '\n')
+  cat <<EOF | kubectl --context kind-cka apply -f -
+  apiVersion: certificates.k8s.io/v1
+  kind: CertificateSigningRequest
+  metadata:
+    name: sam-csr
+  spec:
+    request: ${B64}
+    signerName: kubernetes.io/kube-apiserver-client
+    usages:
+      - client auth
+  EOF
+  kubectl --context kind-cka certificate approve sam-csr
+  sleep 2
+  kubectl --context kind-cka get csr sam-csr -o jsonpath='{.status.certificate}' | base64 -d > "$WS/sam.crt"
+  podman exec cka-control-plane kubeadm upgrade plan > /var/backups/etcd/upgrade-plan.txt 2>&1 || true

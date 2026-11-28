@@ -74,6 +74,6 @@ crictl ps -a
 ## Next in Chapter 9
 
 1. **Spaced review**: `cka review 9` (3 questions from Chapters 1-8)
-2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `09-broken-app-trio`, `09-control-plane-outage`, `09-worker-quarantine`, `09-network-blackhole`, `09-worker-kubelet-recovery`, `09-storage-log-forensics`, `09-apiserver-kcm-recovery`, `09-kubelet-config-kube-proxy`
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `09-broken-app-trio`, `09-control-plane-outage`, `09-worker-quarantine`, `09-network-blackhole`, `09-kubelet-worker-failure`, `09-worker-kubelet-recovery`, `09-storage-log-forensics`, `09-apiserver-kcm-recovery`, `09-kubelet-config-kube-proxy`
 3. **Chapter quiz (80%)**: `cka quiz 9`
 4. **Chapter checkpoint exam (66%, no hints)**: `cka start 09-checkpoint-troubleshooting` (or skip ahead with `cka testout 9`)

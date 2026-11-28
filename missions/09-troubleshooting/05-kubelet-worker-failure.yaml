@@ -1,0 +1,71 @@
+id: "09-kubelet-worker-failure"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 5
+title: "Worker Node Kubelet Crash (systemctl & journalctl)"
+cka_domain: "Troubleshooting"
+difficulty: "advanced"
+par_minutes: 10
+xp: 320
+story: |
+  THE #1 CKA EXAM TROUBLESHOOTING SCENARIO: A worker node drops to `NotReady`!
+  `cka-worker` is currently `NotReady` because someone pushed a corrupted config to `/var/lib/kubelet/config.yaml` (`tlsPrivateKeyFile: /broken/path/key.pem`) and stopped the service!
+  1. SSH into `cka-worker` (`cka ssh cka-worker`).
+  2. Inspect `systemctl status kubelet` and `journalctl -u kubelet -n 50 --no-pager` to locate the exact fatal configuration error.
+  3. Remove the broken line from `/var/lib/kubelet/config.yaml`, run `systemctl daemon-reload && systemctl restart kubelet`, and wait for `cka-worker` to report `Ready`!
+namespace: "default"
+setup:
+  node_actions:
+    - node: "cka-worker"
+      command: |
+        cp /var/lib/kubelet/config.yaml /tmp/kubelet-config.yaml.bak
+        echo "tlsPrivateKeyFile: /broken/path/key.pem" >> /var/lib/kubelet/config.yaml
+        systemctl stop kubelet
+      cleanup_command: |
+        if [ -f /tmp/kubelet-config.yaml.bak ]; then
+          mv -f /tmp/kubelet-config.yaml.bak /var/lib/kubelet/config.yaml
+        else
+          sed -i '/tlsPrivateKeyFile/d' /var/lib/kubelet/config.yaml 2>/dev/null || true
+        fi
+        systemctl daemon-reload 2>/dev/null || true
+        systemctl restart kubelet 2>/dev/null || true
+objectives:
+  - id: "kubelet-active"
+    description: "Kubelet systemd service is active (running) on 'cka-worker'"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-worker"
+        command: "systemctl is-active kubelet"
+        expected_contains: "active"
+  - id: "worker-node-ready"
+    description: "Node 'cka-worker' is in condition Ready=True"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker"
+        require_ready: true
+hints:
+  - tier: 1
+    text: "Run `cka ssh cka-worker` and check `journalctl -u kubelet -n 30 --no-pager` to see the exact fatal error on startup."
+  - tier: 2
+    text: "Edit `/var/lib/kubelet/config.yaml`, remove the `tlsPrivateKeyFile: /broken/path/key.pem` line, then `systemctl restart kubelet`."
+  - tier: 3
+    text: |
+      ```bash
+      cka ssh cka-worker
+      sed -i '/tlsPrivateKeyFile/d' /var/lib/kubelet/config.yaml
+      systemctl daemon-reload
+      systemctl restart kubelet
+      ```
+solution_md: |
+  ### Kubelet Failure Workflow (Classic CKA Problem)
+  1. `systemctl status kubelet`
+  2. `journalctl -u kubelet -n 50 --no-pager`
+  3. Fix `/var/lib/kubelet/config.yaml` or `/var/lib/kubelet/kubeadm-flags.env`
+  4. `systemctl daemon-reload && systemctl restart kubelet`
+solution_script: |
+  podman exec cka-worker sed -i '/tlsPrivateKeyFile/d' /var/lib/kubelet/config.yaml
+  podman exec cka-worker systemctl daemon-reload
+  podman exec cka-worker systemctl restart kubelet
+  sleep 4

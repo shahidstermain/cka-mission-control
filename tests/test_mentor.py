@@ -84,7 +84,7 @@ def test_next_hint_skips_unlocked_tiers():
 
 
 def test_exam_mode_mentor_is_locked_and_reveals_nothing():
-    mission = get_mission_by_id("11-cka-mock-exam")
+    mission = get_mission_by_id("11-cka-mock-exam-1")
     report = locked_report(mission, 600, 2)
     assert report.locked and report.focus is None and report.ladder == []
     assert report.free_hint is None

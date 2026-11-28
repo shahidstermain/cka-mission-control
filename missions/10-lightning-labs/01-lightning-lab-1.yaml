@@ -3,7 +3,6 @@ chapter: 10
 chapter_title: "Lightning Labs"
 order: 1
 title: "Lightning Lab 1 (5 Speed Tasks)"
-learn: "docs/learn/10-lightning-labs.md"
 cka_domain: "Mixed"
 difficulty: "exam"
 par_minutes: 15
@@ -109,10 +108,9 @@ solution_md: |
 solution_script: |
   kubectl --context kind-cka -n lightning-1 run alpha-pod --image=nginx:1.27-alpine --labels=app=alpha
   kubectl --context kind-cka -n lightning-1 expose pod alpha-pod --name=alpha-svc --port=80
-  kubectl --context kind-cka -n lightning-1 create configmap ll1-cfg --from-literal=MODE=turbo
-  kubectl --context kind-cka -n lightning-1 create serviceaccount ll1-sa
+  kubectl --context kind-cka -n lightning-1 create cm ll1-cfg --from-literal=MODE=turbo
+  kubectl --context kind-cka -n lightning-1 create sa ll1-sa
   kubectl --context kind-cka -n lightning-1 create role ll1-role --verb=get,list --resource=pods
   kubectl --context kind-cka -n lightning-1 create rolebinding ll1-bind --role=ll1-role --serviceaccount=lightning-1:ll1-sa
-  kubectl --context kind-cka -n lightning-1 set image deployment/broken-scale nginx=nginx:1.27-alpine
-  kubectl --context kind-cka -n lightning-1 scale deployment/broken-scale --replicas=3
-  kubectl --context kind-cka -n lightning-1 rollout status deployment/broken-scale --timeout=120s
+  kubectl --context kind-cka -n lightning-1 set image deploy/broken-scale nginx=nginx:1.27-alpine
+  kubectl --context kind-cka -n lightning-1 scale deploy/broken-scale --replicas=3

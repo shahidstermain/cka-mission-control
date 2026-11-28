@@ -2,17 +2,15 @@ id: "09-network-blackhole"
 chapter: 9
 chapter_title: "Troubleshooting"
 order: 4
-title: "Cross-Namespace Network Blackhole"
-learn: "docs/learn/09-troubleshooting.md"
+title: "NetworkPolicy Typo & Blackhole Recovery"
 cka_domain: "Troubleshooting"
 difficulty: "advanced"
 par_minutes: 9
 xp: 250
 story: |
-  Frontend pods (`role=frontend`) in `lab-09-net` are timing out when calling `payment-svc` (`app=payment`, port 80)
-  in the same namespace. A restrictive `deny-all` NetworkPolicy was applied, and the `allow-frontend` policy
-  has a typo in its `podSelector` (`role: front-end` instead of `role: frontend`). Fix `allow-frontend`
-  so `role=frontend` pods can reach `http://payment-svc`!
+  Frontend pods (`role=frontend`) in `lab-09-net` are getting connection timeouts when attempting to reach `payment-svc` (`app=payment`, port 80).
+  A default-deny Ingress policy is applied to the namespace, and the allow policy `allow-frontend` has a typo in its pod selector (`role: front-end` instead of `role: frontend`).
+  Fix `allow-frontend` in `lab-09-net` so `role=frontend` traffic is restored while unauthorized roles remain blocked!
 namespace: "lab-09-net"
 setup:
   namespaces: ["lab-09-net"]
@@ -94,9 +92,9 @@ objectives:
         expect_success: false
 hints:
   - tier: 1
-    text: "Inspect all NetworkPolicies in `lab-09-net` with `kubectl get netpol -n lab-09-net -o yaml`."
+    text: "Inspect NetworkPolicies in `lab-09-net`: `kubectl -n lab-09-net get netpol -o yaml`."
   - tier: 2
-    text: "Look closely at `allow-frontend`: `role: front-end` vs `role: frontend`."
+    text: "Notice `role: front-end` vs `role: frontend` under `spec.ingress[0].from[0].podSelector.matchLabels`."
   - tier: 3
     text: |
       ```bash
@@ -105,6 +103,7 @@ hints:
       ```
 solution_md: |
   ### Additive NetworkPolicies
-  NetworkPolicies are additive (union of all matching policies). Fixing `allow-frontend` opens port 80 for `role=frontend` while `deny-all-ingress` keeps everyone else blocked.
+  NetworkPolicies are additive. Fixing `role: frontend` allows matching pods through while `deny-all-ingress` protects the rest of the namespace.
 solution_script: |
-  kubectl --context kind-cka -n lab-09-net patch netpol allow-frontend --type=json -p='[{"op":"replace","path":"/spec/ingress/0/from/0/podSelector/matchLabels/role","value":"frontend"}]'
+  kubectl --context kind-cka -n lab-09-net patch netpol allow-frontend --type='json' \
+    -p='[{"op":"replace","path":"/spec/ingress/0/from/0/podSelector/matchLabels/role","value":"frontend"}]'

@@ -3,16 +3,16 @@ chapter: 9
 chapter_title: "Troubleshooting"
 order: 3
 title: "Worker Node Quarantine & Scheduling Failure"
-learn: "docs/learn/09-troubleshooting.md"
 cka_domain: "Troubleshooting"
 difficulty: "intermediate"
 par_minutes: 8
 xp: 220
 story: |
-  A 4-replica deployment `fleet-api` in `lab-09-worker` has pods stuck `Pending` because BOTH `cka-worker`
-  and `cka-worker2` were accidentally left cordoned or tainted (`maintenance=true:NoSchedule`).
-  Investigate the node states, uncordon `cka-worker` and remove the `maintenance=true:NoSchedule` taint
-  from `cka-worker2`, so all 4 replicas of `fleet-api` become Ready!
+  All 4 replicas of `fleet-api` in `lab-09-worker` are stuck `Pending`!
+  Setup cordoned `cka-worker` and tainted `cka-worker2` (`maintenance=true:NoSchedule`) BEFORE creating `fleet-api`,
+  leaving 0 schedulable nodes for the workload!
+  Investigate the nodes, uncordon `cka-worker`, remove the `maintenance=true:NoSchedule` taint from `cka-worker2`,
+  and verify all 4 replicas of `fleet-api` schedule and become Ready!
 namespace: "lab-09-worker"
 setup:
   namespaces: ["lab-09-worker"]
@@ -61,7 +61,7 @@ objectives:
         node: "cka-worker2"
         taint_absent: "maintenance="
   - id: "fleet-api-ready"
-    description: "Deployment 'fleet-api' has 4/4 ready replicas"
+    description: "Deployment 'fleet-api' has 4/4 ready replicas scheduled across worker nodes"
     check:
       type: "deployment_state"
       params:
@@ -70,9 +70,9 @@ objectives:
         replicas: 4
 hints:
   - tier: 1
-    text: "Run `kubectl get nodes` and `kubectl describe nodes | grep -E 'Name:|Taints:|Unschedulable'`."
+    text: "Run `kubectl get nodes` and `kubectl describe pod -n lab-09-worker` to see why scheduling failed."
   - tier: 2
-    text: "Use `kubectl uncordon cka-worker` and `kubectl taint nodes cka-worker2 maintenance=true:NoSchedule-` (note the trailing minus `-`)."
+    text: "`kubectl uncordon cka-worker` and `kubectl taint nodes cka-worker2 maintenance=true:NoSchedule-`."
   - tier: 3
     text: |
       ```bash
@@ -80,9 +80,8 @@ hints:
       kubectl taint nodes cka-worker2 maintenance=true:NoSchedule-
       ```
 solution_md: |
-  ### Node Scheduling Blockers
-  If pods are `Pending` with `0/3 nodes are available`, `kubectl describe pod <name>` immediately reveals whether it's `node(s) were unschedulable` (cordon) or `had untolerated taint`.
+  ### Scheduling Failure Signals
+  `0/3 nodes are available: 1 node(s) had untolerated taint, 1 node(s) were unschedulable, 1 node(s) had untolerated taint [control-plane]` tells you the exact node states.
 solution_script: |
   kubectl --context kind-cka uncordon cka-worker
   kubectl --context kind-cka taint nodes cka-worker2 maintenance=true:NoSchedule-
-  kubectl --context kind-cka -n lab-09-worker rollout status deployment/fleet-api --timeout=120s

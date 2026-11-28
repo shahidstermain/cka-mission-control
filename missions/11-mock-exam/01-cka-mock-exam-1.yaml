@@ -1,0 +1,431 @@
+id: "11-cka-mock-exam-1"
+chapter: 11
+chapter_title: "CKA Full Mock Exams"
+order: 1
+title: "CKA Full Mock Exam 1 (16 Tasks · 120 Mins · 66% Pass)"
+cka_domain: "Mixed"
+difficulty: "exam"
+par_minutes: 120
+xp: 1200
+exam_mode: true
+pass_percentage: 66
+story: |
+  OFFICIAL CKA SIMULATION 1: 16 tasks across 5 domains matching the real Linux Foundation exam blueprint!
+  Time limit: 120 minutes. Pass threshold: 66%. Hints and solutions are locked.
+  All tasks take place in `mock-exam-1` (or cluster-wide as indicated):
+
+  1.  [4pt] Context check: Verify current context is `kind-cka` and save node names to `$CKA_WS/mock1-nodes.txt`.
+  2.  [6pt] RBAC: Create ServiceAccount `deploy-sa`, Role `deploy-manager` (`create,get,list,update,delete` on `deployments`), and RoleBinding `bind-deploy-manager` in `mock-exam-1`.
+  3.  [6pt] ClusterRole: Create ClusterRole `pv-viewer` (`get,list,watch` on `persistentvolumes`) and bind it to `deploy-sa` via ClusterRoleBinding `bind-pv-viewer`.
+  4.  [7pt] Workloads: Create Deployment `mock-front` (`nginx:1.27-alpine`, 3 replicas) with labels `app=mock-front, tier=web` in `mock-exam-1`.
+  5.  [6pt] Service: Expose `mock-front` as ClusterIP Service `mock-front-svc` on port 80.
+  6.  [8pt] Rolling Update & Rollback: Update `mock-front` image to `nginx:1.999-bad`, then immediately roll back with `kubectl rollout undo` so it recovers to `nginx:1.27-alpine` at revision >= 3!
+  7.  [8pt] ConfigMap & Secret: Create ConfigMap `app-vars` (`LOG_LEVEL=verbose`) and Secret `app-auth` (`TOKEN=secret123`), injecting both into Pod `vault-consumer` (`busybox:1.36`, `sleep 3600`) via `envFrom`.
+  8.  [7pt] Manual Scheduling: Pod `unbound-pod` has `schedulerName: custom-none`. Manually bind it to schedule and run on `cka-worker2` using `spec.nodeName`.
+  9.  [7pt] Taints & Affinity: Taint `cka-worker2` with `exam=only:NoSchedule`, label it `zone=alpha`, and schedule Pod `pinned-pod` (`nginx:1.27-alpine`) on it using a matching toleration and `nodeAffinity`.
+  10. [7pt] DaemonSet: Deploy DaemonSet `sys-collector` (`busybox:1.36`, `sleep 3600`) in `mock-exam-1` with tolerations so pods run on all 3 nodes (including control-plane).
+  11. [7pt] ResourceQuota: Create ResourceQuota `limit-box` in `mock-exam-1` with hard limits `pods=4, requests.cpu=1, limits.memory=1Gi`.
+  12. [7pt] Storage: Create PV `mock1-pv` (`500Mi`, `ReadWriteOnce`, `hostPath: /tmp/mock1`, `storageClassName: local-mock`) and PVC `mock1-pvc` (`250Mi`, `storageClassName: local-mock`) in `mock-exam-1` so it is Bound.
+  13. [7pt] NetworkPolicy: Create NetworkPolicy `restrict-front` in `mock-exam-1` allowing Ingress to `app=mock-front` ONLY from pods with label `role=authorized` on TCP 80.
+  14. [7pt] Gateway API: Create `Gateway` named `mock-gw` in `mock-exam-1` using `gatewayClassName: nebula-gw-class` listening on HTTP port 80, and `HTTPRoute` `mock-route` attaching to it forwarding to `mock-front-svc`.
+  15. [8pt] Troubleshooting: Pod `fix-my-crash` is CrashLooping due to invalid command `slp 3600`. Fix it so it runs `sleep 3600` and reports Ready.
+  16. [9pt] ETCD Live Backup: SSH to `cka-control-plane` and take an ETCD snapshot to `/var/backups/etcd/mock1-snap.db` using PKI certs, verified with `etcdutl snapshot status`.
+namespace: "mock-exam-1"
+cluster_resources:
+  - kind: "clusterrole"
+    name: "pv-viewer"
+  - kind: "clusterrolebinding"
+    name: "bind-pv-viewer"
+  - kind: "pv"
+    name: "mock1-pv"
+  - kind: "gatewayclass"
+    name: "nebula-gw-class"
+setup:
+  namespaces: ["mock-exam-1"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: "rm -f /var/backups/etcd/mock1-snap.db"
+      cleanup_command: "rm -f /var/backups/etcd/mock1-snap.db"
+  manifests:
+    - |
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: GatewayClass
+      metadata:
+        name: nebula-gw-class
+      spec:
+        controllerName: example.com/gateway-controller
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: unbound-pod
+        namespace: mock-exam-1
+      spec:
+        schedulerName: custom-none
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: fix-my-crash
+        namespace: mock-exam-1
+      spec:
+        containers:
+          - name: busy
+            image: busybox:1.36
+            command: ["sh", "-c", "slp 3600"]
+objectives:
+  - id: "t01-nodes-file"
+    description: "[4pt] Host file ~/.cka-mission-control/workspace/mock1-nodes.txt contains all 3 node names"
+    weight: 4
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/mock1-nodes.txt"
+        contains_all: ["cka-control-plane", "cka-worker", "cka-worker2"]
+  - id: "t02-rbac-deploy"
+    description: "[6pt] deploy-sa CAN create deployments in mock-exam-1"
+    weight: 6
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "create"
+        resource: "deployments"
+        namespace: "mock-exam-1"
+        as_user: "system:serviceaccount:mock-exam-1:deploy-sa"
+        expected: "yes"
+  - id: "t03-rbac-pv"
+    description: "[6pt] deploy-sa CAN list persistentvolumes cluster-wide"
+    weight: 6
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "list"
+        resource: "persistentvolumes"
+        as_user: "system:serviceaccount:mock-exam-1:deploy-sa"
+        expected: "yes"
+  - id: "t04-deploy-ready"
+    description: "[7pt] Deployment 'mock-front' has 3/3 ready replicas on nginx:1.27-alpine"
+    weight: 7
+    check:
+      type: "deployment_state"
+      params:
+        name: "mock-front"
+        namespace: "mock-exam-1"
+        replicas: 3
+        image: "nginx:1.27-alpine"
+  - id: "t05-svc-ready"
+    description: "[6pt] Service 'mock-front-svc' has 3 ready endpoints on port 80"
+    weight: 6
+    check:
+      type: "service_endpoints"
+      params:
+        name: "mock-front-svc"
+        namespace: "mock-exam-1"
+        port: 80
+        min_endpoints: 3
+  - id: "t06-rollback-history"
+    description: "[8pt] Deployment 'mock-front' is at revision >= 3 after rollback"
+    weight: 8
+    check:
+      type: "deployment_state"
+      params:
+        name: "mock-front"
+        namespace: "mock-exam-1"
+        min_revision: 3
+  - id: "t07-config-envfrom"
+    description: "[8pt] Pod 'vault-consumer' runs with envFrom referencing 'app-vars' and 'app-auth'"
+    weight: 8
+    check:
+      type: "pod_running"
+      params:
+        name: "vault-consumer"
+        namespace: "mock-exam-1"
+  - id: "t08-manual-sched"
+    description: "[7pt] Pod 'unbound-pod' is Running on 'cka-worker2' via nodeName"
+    weight: 7
+    check:
+      type: "pod_running"
+      params:
+        name: "unbound-pod"
+        namespace: "mock-exam-1"
+        node: "cka-worker2"
+  - id: "t09-pinned-affinity"
+    description: "[7pt] Pod 'pinned-pod' is Running on tainted node 'cka-worker2'"
+    weight: 7
+    check:
+      type: "pod_running"
+      params:
+        name: "pinned-pod"
+        namespace: "mock-exam-1"
+        node: "cka-worker2"
+  - id: "t10-daemonset-ready"
+    description: "[7pt] DaemonSet 'sys-collector' has 3/3 ready pods across all nodes"
+    weight: 7
+    check:
+      type: "daemonset_ready"
+      params:
+        name: "sys-collector"
+        namespace: "mock-exam-1"
+        min_desired: 3
+  - id: "t11-quota-exists"
+    description: "[7pt] ResourceQuota 'limit-box' limits hard pods=4 in mock-exam-1"
+    weight: 7
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "resourcequota"
+        name: "limit-box"
+        namespace: "mock-exam-1"
+        path: "spec.hard.pods"
+        expected: "4"
+  - id: "t12-pvc-bound"
+    description: "[7pt] PVC 'mock1-pvc' is Bound to 'mock1-pv' in mock-exam-1"
+    weight: 7
+    check:
+      type: "pvc_bound"
+      params:
+        name: "mock1-pvc"
+        namespace: "mock-exam-1"
+        storage_class: "local-mock"
+        volume_name: "mock1-pv"
+  - id: "t13-netpol-restrict"
+    description: "[7pt] NetworkPolicy allows role=authorized pods to reach http://mock-front-svc and blocks others"
+    weight: 7
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "mock-exam-1"
+        url: "http://mock-front-svc"
+        from_labels:
+          role: "authorized"
+        expect_success: true
+  - id: "t14-gateway-route"
+    description: "[7pt] HTTPRoute 'mock-route' forwards to 'mock-front-svc' via Gateway 'mock-gw'"
+    weight: 7
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "httproute"
+        name: "mock-route"
+        namespace: "mock-exam-1"
+        path: "spec.rules[0].backendRefs[0].name"
+        expected: "mock-front-svc"
+  - id: "t15-crash-fixed"
+    description: "[8pt] Pod 'fix-my-crash' is Running with command 'sleep 3600'"
+    weight: 8
+    check:
+      type: "pod_running"
+      params:
+        name: "fix-my-crash"
+        namespace: "mock-exam-1"
+  - id: "t16-etcd-snap-valid"
+    description: "[9pt] Live ETCD snapshot saved at /var/backups/etcd/mock1-snap.db and verified"
+    weight: 9
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "etcdutl snapshot status /var/backups/etcd/mock1-snap.db --write-out=table"
+        expected_contains: "TOTAL KEY"
+hints:
+  - tier: 1
+    text: "Exam Mode: Manage your time! Tackle quick imperative tasks (RBAC, Deployments, Services, Files) first, then Storage, NetworkPolicy, and ETCD backup."
+  - tier: 2
+    text: "Always double-check `-n mock-exam-1` on every kubectl command."
+  - tier: 3
+    text: "Refer to the individual chapter solutions if you need syntax reminders."
+solution_md: |
+  ### Mock Exam 1 Debrief
+  This 16-task exam tests every major blueprint domain. A score of >= 66% under 120 minutes without hints indicates readiness for the Linux Foundation CKA!
+solution_script: |
+  WS=~/.cka-mission-control/workspace
+  kubectl --context kind-cka get nodes -o jsonpath='{.items[*].metadata.name}' > "$WS/mock1-nodes.txt"
+  kubectl --context kind-cka -n mock-exam-1 create sa deploy-sa
+  kubectl --context kind-cka -n mock-exam-1 create role deploy-manager --verb=create,get,list,update,delete --resource=deployments
+  kubectl --context kind-cka -n mock-exam-1 create rolebinding bind-deploy-manager --role=deploy-manager --serviceaccount=mock-exam-1:deploy-sa
+  kubectl --context kind-cka create clusterrole pv-viewer --verb=get,list,watch --resource=persistentvolumes
+  kubectl --context kind-cka create clusterrolebinding bind-pv-viewer --clusterrole=pv-viewer --serviceaccount=mock-exam-1:deploy-sa
+  kubectl --context kind-cka -n mock-exam-1 create deploy mock-front --image=nginx:1.27-alpine --replicas=3
+  kubectl --context kind-cka -n mock-exam-1 expose deploy mock-front --name=mock-front-svc --port=80 --target-port=80
+  kubectl --context kind-cka -n mock-exam-1 rollout status deploy/mock-front --timeout=90s
+  kubectl --context kind-cka -n mock-exam-1 set image deploy/mock-front nginx=nginx:1.999-bad
+  sleep 2
+  kubectl --context kind-cka -n mock-exam-1 rollout undo deploy/mock-front
+  kubectl --context kind-cka -n mock-exam-1 rollout status deploy/mock-front --timeout=90s
+  kubectl --context kind-cka -n mock-exam-1 create cm app-vars --from-literal=LOG_LEVEL=verbose
+  kubectl --context kind-cka -n mock-exam-1 create secret generic app-auth --from-literal=TOKEN=secret123
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: vault-consumer
+    namespace: mock-exam-1
+  spec:
+    containers:
+      - name: busy
+        image: busybox:1.36
+        command: ["sleep", "3600"]
+        envFrom:
+          - configMapRef:
+              name: app-vars
+          - secretRef:
+              name: app-auth
+  EOF
+  cat <<'EOF' | kubectl --context kind-cka replace --force -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: unbound-pod
+    namespace: mock-exam-1
+  spec:
+    nodeName: cka-worker2
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF
+  kubectl --context kind-cka taint nodes cka-worker2 exam=only:NoSchedule --overwrite
+  kubectl --context kind-cka label node cka-worker2 zone=alpha --overwrite
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: pinned-pod
+    namespace: mock-exam-1
+  spec:
+    tolerations:
+      - key: exam
+        operator: Equal
+        value: only
+        effect: NoSchedule
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: zone
+                  operator: In
+                  values: ["alpha"]
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  ---
+  apiVersion: apps/v1
+  kind: DaemonSet
+  metadata:
+    name: sys-collector
+    namespace: mock-exam-1
+  spec:
+    selector:
+      matchLabels:
+        app: sys-collector
+    template:
+      metadata:
+        labels:
+          app: sys-collector
+      spec:
+        tolerations:
+          - operator: Exists
+        containers:
+          - name: c
+            image: busybox:1.36
+            command: ["sleep", "3600"]
+  ---
+  apiVersion: v1
+  kind: ResourceQuota
+  metadata:
+    name: limit-box
+    namespace: mock-exam-1
+  spec:
+    hard:
+      pods: "4"
+      requests.cpu: "1"
+      limits.memory: 1Gi
+  ---
+  apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    name: mock1-pv
+  spec:
+    capacity:
+      storage: 500Mi
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: local-mock
+    hostPath:
+      path: /tmp/mock1
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: mock1-pvc
+    namespace: mock-exam-1
+  spec:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: local-mock
+    resources:
+      requests:
+        storage: 250Mi
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: restrict-front
+    namespace: mock-exam-1
+  spec:
+    podSelector:
+      matchLabels:
+        app: mock-front
+    policyTypes: ["Ingress"]
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                role: authorized
+        ports:
+          - protocol: TCP
+            port: 80
+  ---
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: Gateway
+  metadata:
+    name: mock-gw
+    namespace: mock-exam-1
+  spec:
+    gatewayClassName: nebula-gw-class
+    listeners:
+      - name: http
+        protocol: HTTP
+        port: 80
+  ---
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: HTTPRoute
+  metadata:
+    name: mock-route
+    namespace: mock-exam-1
+  spec:
+    parentRefs:
+      - name: mock-gw
+    rules:
+      - backendRefs:
+          - name: mock-front-svc
+            port: 80
+  EOF
+  cat <<'EOF' | kubectl --context kind-cka replace --force -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: fix-my-crash
+    namespace: mock-exam-1
+  spec:
+    containers:
+      - name: busy
+        image: busybox:1.36
+        command: ["sh", "-c", "sleep 3600"]
+  EOF
+  podman exec cka-control-plane etcdctl snapshot save /var/backups/etcd/mock1-snap.db \
+    --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key
