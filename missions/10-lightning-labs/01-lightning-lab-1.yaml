@@ -1,0 +1,117 @@
+id: "10-lightning-lab-1"
+chapter: 10
+chapter_title: "Lightning Labs"
+order: 1
+title: "Lightning Lab 1 (5 Speed Tasks)"
+cka_domain: "Mixed"
+difficulty: "exam"
+par_minutes: 15
+xp: 350
+exam_mode: true
+pass_percentage: 80
+story: |
+  LIGHTNING LAB 1 — 15-minute speed drill! Complete all 5 tasks in namespace `lightning-1`:
+  1. Create pod `alpha-pod` (`nginx:1.27-alpine`, label `app=alpha`).
+  2. Expose `alpha-pod` as ClusterIP Service `alpha-svc` on port 80.
+  3. Create ConfigMap `ll1-cfg` with `MODE=turbo`.
+  4. Create ServiceAccount `ll1-sa` and Role `ll1-role` (`get,list` on `pods`), bound via RoleBinding `ll1-bind`.
+  5. Scale deployment `broken-scale` from 1 to 3 replicas and fix its image to `nginx:1.27-alpine`.
+namespace: "lightning-1"
+setup:
+  namespaces: ["lightning-1"]
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: broken-scale
+        namespace: lightning-1
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: broken-scale
+        template:
+          metadata:
+            labels:
+              app: broken-scale
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.25-alpine
+objectives:
+  - id: "ll1-alpha-pod"
+    description: "Pod 'alpha-pod' is Running with nginx:1.27-alpine"
+    check:
+      type: "pod_running"
+      params:
+        name: "alpha-pod"
+        namespace: "lightning-1"
+        image: "nginx:1.27-alpine"
+  - id: "ll1-alpha-svc"
+    description: "Service 'alpha-svc' has ready endpoints on port 80"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "alpha-svc"
+        namespace: "lightning-1"
+        port: 80
+  - id: "ll1-cm"
+    description: "ConfigMap 'll1-cfg' has MODE=turbo"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "ll1-cfg"
+        namespace: "lightning-1"
+        path: "data.MODE"
+        expected: "turbo"
+  - id: "ll1-rbac"
+    description: "ll1-sa CAN get pods in 'lightning-1'"
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "get"
+        resource: "pods"
+        namespace: "lightning-1"
+        as_user: "system:serviceaccount:lightning-1:ll1-sa"
+        expected: "yes"
+  - id: "ll1-deploy"
+    description: "Deployment 'broken-scale' has 3/3 ready replicas on nginx:1.27-alpine"
+    check:
+      type: "deployment_state"
+      params:
+        name: "broken-scale"
+        namespace: "lightning-1"
+        replicas: 3
+        image: "nginx:1.27-alpine"
+hints:
+  - tier: 1
+    text: "All 5 tasks can be solved purely with imperative `kubectl` commands — zero YAML files needed!"
+  - tier: 2
+    text: "Use `k run`, `k expose pod`, `k create cm`, `k create sa/role/rolebinding`, `k set image`, `k scale`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lightning-1 run alpha-pod --image=nginx:1.27-alpine --labels=app=alpha
+      kubectl -n lightning-1 expose pod alpha-pod --name=alpha-svc --port=80
+      kubectl -n lightning-1 create cm ll1-cfg --from-literal=MODE=turbo
+      kubectl -n lightning-1 create sa ll1-sa
+      kubectl -n lightning-1 create role ll1-role --verb=get,list --resource=pods
+      kubectl -n lightning-1 create rolebinding ll1-bind --role=ll1-role --serviceaccount=lightning-1:ll1-sa
+      kubectl -n lightning-1 set image deploy/broken-scale nginx=nginx:1.27-alpine
+      kubectl -n lightning-1 scale deploy/broken-scale --replicas=3
+      ```
+solution_md: |
+  ### Lightning Lab 1 Debrief
+  Target pace: under 6 minutes using imperative commands!
+solution_script: |
+  kubectl --context kind-cka -n lightning-1 run alpha-pod --image=nginx:1.27-alpine --labels=app=alpha
+  kubectl --context kind-cka -n lightning-1 expose pod alpha-pod --name=alpha-svc --port=80
+  kubectl --context kind-cka -n lightning-1 create configmap ll1-cfg --from-literal=MODE=turbo
+  kubectl --context kind-cka -n lightning-1 create serviceaccount ll1-sa
+  kubectl --context kind-cka -n lightning-1 create role ll1-role --verb=get,list --resource=pods
+  kubectl --context kind-cka -n lightning-1 create rolebinding ll1-bind --role=ll1-role --serviceaccount=lightning-1:ll1-sa
+  kubectl --context kind-cka -n lightning-1 set image deployment/broken-scale nginx=nginx:1.27-alpine
+  kubectl --context kind-cka -n lightning-1 scale deployment/broken-scale --replicas=3
+  kubectl --context kind-cka -n lightning-1 rollout status deployment/broken-scale --timeout=120s

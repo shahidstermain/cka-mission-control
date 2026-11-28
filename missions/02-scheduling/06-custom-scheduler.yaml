@@ -1,0 +1,106 @@
+id: "02-custom-scheduler"
+chapter: 2
+chapter_title: "Scheduling"
+order: 6
+title: "Multiple Schedulers (Custom KubeScheduler)"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 10
+xp: 240
+story: |
+  KodeKloud's classic custom-scheduler challenge! Deploy a secondary scheduler pod named `nebula-scheduler`
+  in `kube-system` (using the exact same `kube-scheduler` image as `kube-scheduler-cka-control-plane`),
+  configured via a `KubeSchedulerConfiguration` ConfigMap (`nebula-sched-config` in `kube-system`) with
+  `leaderElection.leaderElect: false` and `profiles[0].schedulerName: nebula-scheduler` (using ServiceAccount
+  `nebula-sched-sa` bound to `cluster-admin` for lab simplicity).
+  Then deploy pod `orbit-job` (`nginx:1.27-alpine`) in `lab-02-sched` with `schedulerName: nebula-scheduler`!
+namespace: "lab-02-sched"
+cluster_resources:
+  - kind: "clusterrolebinding"
+    name: "nebula-sched-admin"
+setup:
+  namespaces: ["lab-02-sched"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: "true"
+      cleanup_command: |
+        KUBECONFIG=/etc/kubernetes/admin.conf kubectl -n kube-system delete pod nebula-scheduler --ignore-not-found=true --force --grace-period=0
+        KUBECONFIG=/etc/kubernetes/admin.conf kubectl -n kube-system delete cm nebula-sched-config --ignore-not-found=true
+        KUBECONFIG=/etc/kubernetes/admin.conf kubectl -n kube-system delete sa nebula-sched-sa --ignore-not-found=true
+objectives:
+  - id: "custom-sched-running"
+    description: "Pod 'nebula-scheduler' is Running in 'kube-system'"
+    check:
+      type: "pod_running"
+      params:
+        name: "nebula-scheduler"
+        namespace: "kube-system"
+  - id: "orbit-job-scheduled"
+    description: "Pod 'orbit-job' is scheduled and Running in 'lab-02-sched' using schedulerName 'nebula-scheduler'"
+    check:
+      type: "pod_running"
+      params:
+        name: "orbit-job"
+        namespace: "lab-02-sched"
+        scheduler_name: "nebula-scheduler"
+hints:
+  - tier: 1
+    text: "Check the image tag on `kube-scheduler-cka-control-plane` (`kubectl -n kube-system get pod kube-scheduler-cka-control-plane -o yaml`)."
+  - tier: 2
+    text: "`KubeSchedulerConfiguration` uses `apiVersion: kubescheduler.config.k8s.io/v1` with `leaderElection: {leaderElect: false}` and `profiles: [{schedulerName: nebula-scheduler}]`."
+  - tier: 3
+    text: |
+      Create `sa/nebula-sched-sa` + `clusterrolebinding/nebula-sched-admin` (`--clusterrole=cluster-admin`), mount `nebula-sched-config` at `/etc/kubernetes/nebula-sched.yaml`, and run `kube-scheduler --config=/etc/kubernetes/nebula-sched.yaml`.
+solution_md: |
+  ### Custom Scheduler Architecture
+  Modern `kube-scheduler` uses `KubeSchedulerConfiguration` (`kubescheduler.config.k8s.io/v1`) to define `profiles[].schedulerName` and disable `leaderElect` when running alongside the default scheduler.
+solution_script: |
+  IMG=$(kubectl --context kind-cka -n kube-system get pod kube-scheduler-cka-control-plane -o jsonpath='{.spec.containers[0].image}')
+  kubectl --context kind-cka -n kube-system create sa nebula-sched-sa
+  kubectl --context kind-cka create clusterrolebinding nebula-sched-admin --clusterrole=cluster-admin --serviceaccount=kube-system:nebula-sched-sa
+  cat <<EOF | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: ConfigMap
+  metadata:
+    name: nebula-sched-config
+    namespace: kube-system
+  data:
+    config.yaml: |
+      apiVersion: kubescheduler.config.k8s.io/v1
+      kind: KubeSchedulerConfiguration
+      leaderElection:
+        leaderElect: false
+      profiles:
+        - schedulerName: nebula-scheduler
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: nebula-scheduler
+    namespace: kube-system
+  spec:
+    serviceAccountName: nebula-sched-sa
+    containers:
+      - name: kube-scheduler
+        image: ${IMG}
+        command: ["kube-scheduler", "--config=/etc/kubernetes/nebula-sched/config.yaml", "--v=2"]
+        volumeMounts:
+          - name: cfg
+            mountPath: /etc/kubernetes/nebula-sched
+            readOnly: true
+    volumes:
+      - name: cfg
+        configMap:
+          name: nebula-sched-config
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: orbit-job
+    namespace: lab-02-sched
+  spec:
+    schedulerName: nebula-scheduler
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF

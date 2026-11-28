@@ -1,0 +1,83 @@
+id: "03-hpa-autoscaling"
+chapter: 3
+chapter_title: "Logging & Monitoring"
+order: 3
+title: "HorizontalPodAutoscaler (autoscaling/v2)"
+cka_domain: "Workloads & Scheduling"
+difficulty: "intermediate"
+par_minutes: 7
+xp: 190
+story: |
+  Traffic spikes are hitting `pulse-api` in `lab-03-hpa`!
+  1. Deployment `pulse-api` is missing CPU resource requests (required for CPU-based HPA!). Patch/update `pulse-api` so container `nginx` requests `cpu: 50m`.
+  2. Create a `HorizontalPodAutoscaler` named `pulse-hpa` targeting `Deployment/pulse-api` with `minReplicas: 2`, `maxReplicas: 6`, and target CPU utilization `50%`.
+namespace: "lab-03-hpa"
+setup:
+  namespaces: ["lab-03-hpa"]
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: pulse-api
+        namespace: lab-03-hpa
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: pulse-api
+        template:
+          metadata:
+            labels:
+              app: pulse-api
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+objectives:
+  - id: "cpu-request-set"
+    description: "Deployment 'pulse-api' sets container requests.cpu == '50m'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "deployment"
+        name: "pulse-api"
+        namespace: "lab-03-hpa"
+        path: "spec.template.spec.containers[0].resources.requests.cpu"
+        expected: "50m"
+  - id: "hpa-configured"
+    description: "HPA 'pulse-hpa' targets 'pulse-api' (min=2, max=6, cpu=50%)"
+    check:
+      type: "hpa_state"
+      params:
+        name: "pulse-hpa"
+        namespace: "lab-03-hpa"
+        target_name: "pulse-api"
+        min_replicas: 2
+        max_replicas: 6
+        cpu_utilization: 50
+  - id: "scaled-to-min"
+    description: "HPA scales 'pulse-api' up to at least minReplicas (2/2 ready)"
+    check:
+      type: "deployment_state"
+      params:
+        name: "pulse-api"
+        namespace: "lab-03-hpa"
+        replicas: 2
+hints:
+  - tier: 1
+    text: "Use `kubectl set resources` and `kubectl autoscale` — both are single-line imperative commands!"
+  - tier: 2
+    text: "`kubectl -n lab-03-hpa set resources deploy/pulse-api --requests=cpu=50m` then `kubectl -n lab-03-hpa autoscale deploy/pulse-api --name=pulse-hpa --min=2 --max=6 --cpu-percent=50`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-03-hpa set resources deploy/pulse-api --requests=cpu=50m
+      kubectl -n lab-03-hpa autoscale deploy/pulse-api --name=pulse-hpa --min=2 --max=6 --cpu-percent=50
+      ```
+solution_md: |
+  ### HPA Exam Speed
+  `kubectl set resources` + `kubectl autoscale` creates an `autoscaling/v2` HPA in 10 seconds, and HPA immediately raises replica count from 1 to `minReplicas` (2).
+solution_script: |
+  kubectl --context kind-cka -n lab-03-hpa set resources deploy/pulse-api --requests=cpu=50m
+  kubectl --context kind-cka -n lab-03-hpa autoscale deploy/pulse-api --name=pulse-hpa --min=2 --max=6 --cpu-percent=50

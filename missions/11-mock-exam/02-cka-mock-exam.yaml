@@ -1,0 +1,260 @@
+id: 11-cka-mock-exam-b
+chapter: 11
+chapter_title: CKA Final Mock Exam
+order: 2
+title: NebulaOps CKA Mock Exam B (120 min, 66% pass)
+cka_domain: Mixed
+difficulty: exam
+par_minutes: 120
+xp: 850
+exam_mode: true
+pass_percentage: 66
+story: |
+  FULL CKA MOCK EXAM B — 120 minutes, weighted scoring, 66% required to pass.
+  Hints and the Mentor are locked. Use namespace `cka-mock-b` unless a task says otherwise.
+
+  Task 1 (Rollout): Deployment `api-canary` runs `nginx:1.25-alpine` with 1 replica. Update it to
+  `nginx:1.27-alpine` and scale to 3 replicas; Service `api-canary-svc` (port 80) must have ready endpoints.
+
+  Task 2 (Troubleshooting): Pod `mock-broken` is crash-looping because of a typo in its command. Make it Running
+  (it should run `sleep 3600` in `busybox:1.36`).
+
+  Task 3 (Config): ConfigMap `mock-b-options` with `LOG_LEVEL=info`.
+
+  Task 4 (RBAC): ServiceAccount `mock-b-sa` (in `cka-mock-b`), ClusterRole `mock-b-reader` (`get` on `nodes`) and
+  ClusterRoleBinding `mock-b-reader-bind` so `mock-b-sa` can get nodes.
+
+  Task 5 (Scheduling): label `cka-worker` with `exam=mock-b`; taint `cka-worker2` with `exam=mock-b:NoSchedule`;
+  then run Pod `mock-b-pinned` (`nginx:1.27-alpine`) on `cka-worker2` (it must tolerate the taint).
+
+  Task 6 (Storage): PersistentVolume `mock-b-pv` (250Mi, ReadWriteOnce, `storageClassName: mock-b-manual`,
+  `hostPath: /tmp/mock-b-pv`) and PVC `mock-b-pvc` (200Mi, same class) bound to it.
+
+  Task 7 (NetworkPolicy): `mock-b-netpol` selecting `app=api-canary`: only pods labeled `role=frontend` may reach
+  TCP 80 (pods labeled `role=guest` must be blocked).
+
+  Task 8 (Cluster): save an ETCD snapshot to `/var/backups/etcd/mock-exam-b.db` on `cka-control-plane`.
+
+  (Each objective below is graded and weighted separately, so partial progress earns partial credit.)
+grading_note: NetworkPolicy traffic checks run live against the local Calico CNI cluster.
+namespace: cka-mock-b
+setup:
+  namespaces:
+  - cka-mock-b
+  node_actions:
+  - node: cka-control-plane
+    command: rm -f /var/backups/etcd/mock-exam-b.db
+    cleanup_command: rm -f /var/backups/etcd/mock-exam-b.db
+  extra_commands: []
+  manifests:
+  - "apiVersion: v1\nkind: Pod\nmetadata:\n  name: mock-broken\n  namespace: cka-mock-b\nspec:\n  containers:\n\
+    \    - name: busy\n      image: busybox:1.36\n      command: [\"sh\", \"-c\", \"slp 3600\"]"
+  - "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api-canary\n  namespace: cka-mock-b\nspec:\n\
+    \  replicas: 1\n  selector:\n    matchLabels:\n      app: api-canary\n  template:\n    metadata:\n\
+    \      labels:\n        app: api-canary\n    spec:\n      containers:\n        - name: nginx\n   \
+    \       image: nginx:1.25-alpine\n          ports:\n            - containerPort: 80"
+  - "apiVersion: v1\nkind: Service\nmetadata:\n  name: api-canary-svc\n  namespace: cka-mock-b\nspec:\n\
+    \  selector:\n    app: api-canary\n  ports:\n    - port: 80\n      targetPort: 80"
+cluster_resources:
+- kind: persistentvolume
+  name: mock-b-pv
+- kind: clusterrole
+  name: mock-b-reader
+- kind: clusterrolebinding
+  name: mock-b-reader-bind
+objectives:
+- id: mock-b-deploy-ready
+  description: '[2pt] Deployment api-canary has 3/3 ready replicas on nginx:1.27-alpine'
+  weight: 2
+  check:
+    type: deployment_state
+    params:
+      name: api-canary
+      namespace: cka-mock-b
+      replicas: 3
+      image: nginx:1.27-alpine
+- id: mock-b-service
+  description: '[1pt] api-canary-svc has ready endpoints on port 80'
+  weight: 1
+  check:
+    type: service_endpoints
+    params:
+      name: api-canary-svc
+      namespace: cka-mock-b
+      port: 80
+- id: mock-b-pod-fixed
+  description: '[2pt] mock-broken is Running'
+  weight: 2
+  check:
+    type: pod_running
+    params:
+      name: mock-broken
+      namespace: cka-mock-b
+- id: mock-b-config-value
+  description: '[1pt] mock-b-options has LOG_LEVEL=info'
+  weight: 1
+  check:
+    type: jsonpath_equals
+    params:
+      kind: configmap
+      name: mock-b-options
+      namespace: cka-mock-b
+      path: data.LOG_LEVEL
+      expected: info
+- id: mock-b-sa
+  description: '[1pt] ServiceAccount mock-b-sa exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: serviceaccount
+      name: mock-b-sa
+      namespace: cka-mock-b
+- id: mock-b-role
+  description: '[1pt] ClusterRole mock-b-reader exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: clusterrole
+      name: mock-b-reader
+- id: mock-b-binding
+  description: '[1pt] ClusterRoleBinding mock-b-reader-bind exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: clusterrolebinding
+      name: mock-b-reader-bind
+- id: mock-b-rbac
+  description: '[2pt] mock-b-sa can get nodes'
+  weight: 2
+  check:
+    type: rbac_can_i
+    params:
+      verb: get
+      resource: nodes
+      as_user: system:serviceaccount:cka-mock-b:mock-b-sa
+      expected: 'yes'
+- id: mock-b-label
+  description: '[1pt] cka-worker has label exam=mock-b'
+  weight: 1
+  check:
+    type: node_state
+    params:
+      node: cka-worker
+      label: exam=mock-b
+- id: mock-b-taint
+  description: '[1pt] cka-worker2 has taint exam=mock-b:NoSchedule'
+  weight: 1
+  check:
+    type: node_state
+    params:
+      node: cka-worker2
+      taint_present: exam=mock-b:NoSchedule
+- id: mock-b-pinned
+  description: '[2pt] mock-b-pinned runs on cka-worker2'
+  weight: 2
+  check:
+    type: pod_running
+    params:
+      name: mock-b-pinned
+      namespace: cka-mock-b
+      node: cka-worker2
+- id: mock-b-pv
+  description: '[1pt] PersistentVolume mock-b-pv exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: persistentvolume
+      name: mock-b-pv
+- id: mock-b-pvc
+  description: '[2pt] mock-b-pvc is Bound to mock-b-pv'
+  weight: 2
+  check:
+    type: pvc_bound
+    params:
+      name: mock-b-pvc
+      namespace: cka-mock-b
+      volume_name: mock-b-pv
+      storage_class: mock-b-manual
+- id: mock-b-netpol
+  description: '[1pt] mock-b-netpol NetworkPolicy exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: networkpolicy
+      name: mock-b-netpol
+      namespace: cka-mock-b
+- id: mock-b-netpol-allow
+  description: '[2pt] frontend-labeled probes can reach api-canary-svc'
+  weight: 2
+  check:
+    type: connectivity_check
+    params:
+      namespace: cka-mock-b
+      url: http://api-canary-svc
+      from_labels:
+        role: frontend
+      expect_success: true
+- id: mock-b-netpol-deny
+  description: '[2pt] guest-labeled probes are blocked from api-canary-svc'
+  weight: 2
+  check:
+    type: connectivity_check
+    params:
+      namespace: cka-mock-b
+      url: http://api-canary-svc
+      from_labels:
+        role: guest
+      expect_success: false
+- id: mock-b-etcd
+  description: '[2pt] ETCD snapshot exists and is non-empty'
+  weight: 2
+  check:
+    type: file_exists_on_node
+    params:
+      node: cka-control-plane
+      path: /var/backups/etcd/mock-exam-b.db
+      min_bytes: 100000
+hints:
+- tier: 1
+  text: Start by diagnosing the broken Pod and Deployment with `describe`, Events, and rollout status.
+    Restore service before moving to cluster and storage tasks.
+- tier: 2
+  text: Use `kubectl replace --force` for an immutable Pod command, `set image` and `scale` for the Deployment,
+    then test the NetworkPolicy with labeled probe Pods.
+- tier: 3
+  text: Tasks cover workload recovery, rollouts, Service endpoints, NetworkPolicy, RBAC, ConfigMap data,
+    node state and placement, PV/PVC, and ETCD backup.
+solution_md: '### Mock Exam B Debrief
+
+  Use the weighted score and objective feedback to identify the CKA domain that needs another practice
+  pass. The 66% threshold applies only within the 120-minute limit.'
+selftest_timeout: 240
+solution_script: "kubectl --context kind-cka -n cka-mock-b delete pod mock-broken --ignore-not-found\n\
+  kubectl --context kind-cka -n cka-mock-b run mock-broken --image=busybox:1.36 --restart=Never --command\
+  \ -- sh -c 'sleep 3600'\nkubectl --context kind-cka -n cka-mock-b set image deployment/api-canary nginx=nginx:1.27-alpine\n\
+  kubectl --context kind-cka -n cka-mock-b scale deployment/api-canary --replicas=3\nkubectl --context\
+  \ kind-cka -n cka-mock-b rollout status deployment/api-canary --timeout=120s\nkubectl --context kind-cka\
+  \ -n cka-mock-b create configmap mock-b-options --from-literal=LOG_LEVEL=info\nkubectl --context kind-cka\
+  \ -n cka-mock-b create serviceaccount mock-b-sa\nkubectl --context kind-cka create clusterrole mock-b-reader\
+  \ --verb=get --resource=nodes\nkubectl --context kind-cka create clusterrolebinding mock-b-reader-bind\
+  \ --clusterrole=mock-b-reader --serviceaccount=cka-mock-b:mock-b-sa\nkubectl --context kind-cka label\
+  \ node cka-worker exam=mock-b --overwrite\nkubectl --context kind-cka taint node cka-worker2 exam=mock-b:NoSchedule\
+  \ --overwrite\nkubectl --context kind-cka -n cka-mock-b apply -f - <<'EOF'\napiVersion: v1\nkind: Pod\n\
+  metadata:\n  name: mock-b-pinned\n  namespace: cka-mock-b\nspec:\n  nodeSelector:\n    kubernetes.io/hostname:\
+  \ cka-worker2\n  tolerations:\n    - key: exam\n      operator: Equal\n      value: mock-b\n      effect:\
+  \ NoSchedule\n  containers:\n    - name: nginx\n      image: nginx:1.27-alpine\n---\napiVersion: v1\n\
+  kind: PersistentVolume\nmetadata:\n  name: mock-b-pv\nspec:\n  capacity:\n    storage: 250Mi\n  accessModes:\
+  \ [ReadWriteOnce]\n  storageClassName: mock-b-manual\n  hostPath:\n    path: /tmp/mock-b-pv\n---\napiVersion:\
+  \ v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: mock-b-pvc\n  namespace: cka-mock-b\nspec:\n \
+  \ accessModes: [ReadWriteOnce]\n  storageClassName: mock-b-manual\n  resources:\n    requests:\n   \
+  \   storage: 200Mi\n---\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: mock-b-netpol\n\
+  \  namespace: cka-mock-b\nspec:\n  podSelector:\n    matchLabels:\n      app: api-canary\n  policyTypes:\
+  \ [Ingress]\n  ingress:\n    - from:\n        - podSelector:\n            matchLabels:\n           \
+  \   role: frontend\n      ports:\n        - protocol: TCP\n          port: 80\nEOF\npodman exec cka-control-plane\
+  \ etcdctl snapshot save /var/backups/etcd/mock-exam-b.db --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt\
+  \ --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key"

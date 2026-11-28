@@ -1,0 +1,62 @@
+id: "05-etcd-backup"
+chapter: 5
+chapter_title: "Cluster Maintenance"
+order: 2
+title: "ETCD Live Snapshot Backup"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 8
+xp: 250
+story: |
+  Every CKA exam tests ETCD backup! Note that modern `etcd` container images (`3.6+`/`3.7`) are **distroless** (no `/bin/sh` inside the container!),
+  and `etcdctl` + `etcdutl` are installed directly on `cka-control-plane` (just like the real CKA exam node!).
+  SSH into `cka-control-plane` (`cka ssh cka-control-plane`), inspect `/etc/kubernetes/manifests/etcd.yaml` for the PKI paths,
+  and save a verified ETCD snapshot to `/var/backups/etcd/cka-snapshot.db`.
+namespace: "default"
+setup:
+  node_actions:
+    - node: "cka-control-plane"
+      command: "rm -f /var/backups/etcd/cka-snapshot.db"
+      cleanup_command: "rm -f /var/backups/etcd/cka-snapshot.db"
+objectives:
+  - id: "etcd-snapshot-file"
+    description: "ETCD snapshot exists at /var/backups/etcd/cka-snapshot.db (>100KB)"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/cka-snapshot.db"
+        min_bytes: 100000
+  - id: "etcd-snapshot-valid"
+    description: "'etcdutl snapshot status' confirms /var/backups/etcd/cka-snapshot.db is a valid ETCD snapshot"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "etcdutl snapshot status /var/backups/etcd/cka-snapshot.db --write-out=table"
+        expected_contains: "TOTAL KEY"
+hints:
+  - tier: 1
+    text: "Run `cka ssh cka-control-plane`, check `/etc/kubernetes/manifests/etcd.yaml` for `--cert-file`, `--key-file`, and `--trusted-ca-file`."
+  - tier: 2
+    text: "`ETCDCTL_API=3 etcdctl snapshot save /var/backups/etcd/cka-snapshot.db --endpoints=https://127.0.0.1:2379 --cacert=... --cert=... --key=...`"
+  - tier: 3
+    text: |
+      ```bash
+      cka ssh cka-control-plane
+      ETCDCTL_API=3 etcdctl snapshot save /var/backups/etcd/cka-snapshot.db \
+        --endpoints=https://127.0.0.1:2379 \
+        --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+        --cert=/etc/kubernetes/pki/etcd/server.crt \
+        --key=/etc/kubernetes/pki/etcd/server.key
+      etcdutl snapshot status /var/backups/etcd/cka-snapshot.db --write-out=table
+      ```
+solution_md: |
+  ### Distroless ETCD & `etcdutl`
+  In Kubernetes 1.31+, the `etcd` image has no shell (`sh`), and offline snapshot inspection/restore moved from `etcdctl` to **`etcdutl`**. Always SSH to the control-plane node (`cka ssh cka-control-plane`) and run `etcdctl snapshot save` + `etcdutl snapshot status`.
+solution_script: |
+  podman exec cka-control-plane etcdctl snapshot save /var/backups/etcd/cka-snapshot.db \
+    --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key

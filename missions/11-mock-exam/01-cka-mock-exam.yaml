@@ -1,0 +1,243 @@
+id: 11-cka-mock-exam
+chapter: 11
+chapter_title: CKA Final Mock Exam
+order: 1
+title: NebulaOps CKA Mock Exam A (120 min, 66% pass)
+cka_domain: Mixed
+difficulty: exam
+par_minutes: 120
+xp: 800
+exam_mode: true
+pass_percentage: 66
+story: |
+  FULL CKA MOCK EXAM A — 120 minutes, weighted scoring, 66% required to pass.
+  Hints and the Mentor are locked. Your default namespace is `default`: pass `-n cka-mock` where needed.
+
+  Task 1 (RBAC, cluster-wide): create ServiceAccount `mock-sa` in `cka-mock`, ClusterRole `mock-pv-reader`
+  (`get,list` on `persistentvolumes`) and ClusterRoleBinding `mock-pv-bind` so `mock-sa` can list PVs.
+
+  Task 2 (Workload): Deployment `mock-web` in `cka-mock` with 3 replicas of `nginx:1.27-alpine`, exposed by
+  ClusterIP Service `mock-web-svc` on port 80.
+
+  Task 3 (NetworkPolicy): NetworkPolicy `mock-netpol` in `cka-mock` selecting `app=mock-web` pods; only pods
+  labeled `access=granted` may reach them on TCP 80 (pods labeled `access=denied` must be blocked).
+
+  Task 4 (Storage): PersistentVolume `mock-pv` (300Mi, ReadWriteOnce, `storageClassName: mock-sc`,
+  `hostPath: /tmp/mock-pv`) and PersistentVolumeClaim `mock-pvc` (200Mi, same class) in `cka-mock` that binds to it.
+
+  Task 5 (Troubleshooting): Pod `mock-broken` in `cka-mock` is in ImagePullBackOff. Make it Running with `nginx:1.27-alpine`.
+
+  Task 6 (Cluster): save an ETCD snapshot to `/var/backups/etcd/mock-exam.db` on `cka-control-plane`.
+
+  Task 7 (Scheduling): label node `cka-worker` with `exam=mock-a`.
+
+  Task 8 (Config): ConfigMap `mock-settings` in `cka-mock` with `MODE=exam`.
+
+  (Each objective below is graded and weighted separately, so partial progress earns partial credit.)
+namespace: cka-mock
+setup:
+  namespaces:
+  - cka-mock
+  node_actions:
+  - node: cka-control-plane
+    command: rm -f /var/backups/etcd/mock-exam.db
+    cleanup_command: rm -f /var/backups/etcd/mock-exam.db
+  extra_commands:
+  - delete clusterrole mock-pv-reader --ignore-not-found=true
+  - delete clusterrolebinding mock-pv-bind --ignore-not-found=true
+  - delete pv mock-pv --ignore-not-found=true
+  manifests:
+  - "apiVersion: v1\nkind: Pod\nmetadata:\n  name: mock-broken\n  namespace: cka-mock\nspec:\n  containers:\n\
+    \    - name: nginx\n      image: nginx:1.27-nonexistent\n"
+objectives:
+- id: mock-rbac
+  description: '[2pt] mock-sa CAN list persistentvolumes cluster-wide'
+  weight: 2
+  check:
+    type: rbac_can_i
+    params:
+      verb: list
+      resource: persistentvolumes
+      as_user: system:serviceaccount:cka-mock:mock-sa
+      expected: 'yes'
+- id: mock-deploy
+  description: '[2pt] Deployment ''mock-web'' has 3/3 ready replicas on nginx:1.27-alpine'
+  weight: 2
+  check:
+    type: deployment_state
+    params:
+      name: mock-web
+      namespace: cka-mock
+      replicas: 3
+      image: nginx:1.27-alpine
+- id: mock-svc
+  description: '[2pt] Service ''mock-web-svc'' has 3 ready endpoints on port 80'
+  weight: 2
+  check:
+    type: service_endpoints
+    params:
+      name: mock-web-svc
+      namespace: cka-mock
+      port: 80
+      min_endpoints: 3
+- id: mock-netpol-allow
+  description: '[2pt] NetworkPolicy allows access=granted pods to reach http://mock-web-svc'
+  weight: 2
+  check:
+    type: connectivity_check
+    params:
+      namespace: cka-mock
+      url: http://mock-web-svc
+      from_labels:
+        access: granted
+      expect_success: true
+- id: mock-netpol-deny
+  description: '[2pt] NetworkPolicy blocks access=denied pods from http://mock-web-svc'
+  weight: 2
+  check:
+    type: connectivity_check
+    params:
+      namespace: cka-mock
+      url: http://mock-web-svc
+      from_labels:
+        access: denied
+      expect_success: false
+- id: mock-pvc
+  description: '[2pt] PVC ''mock-pvc'' is Bound to ''mock-pv'' (storageClassName: mock-sc)'
+  weight: 2
+  check:
+    type: pvc_bound
+    params:
+      name: mock-pvc
+      namespace: cka-mock
+      storage_class: mock-sc
+- id: mock-broken-fixed
+  description: '[2pt] Pod ''mock-broken'' is Running with nginx:1.27-alpine'
+  weight: 2
+  check:
+    type: pod_running
+    params:
+      name: mock-broken
+      namespace: cka-mock
+      image: nginx:1.27-alpine
+- id: mock-etcd
+  description: '[3pt] ETCD snapshot saved at /var/backups/etcd/mock-exam.db'
+  weight: 3
+  check:
+    type: file_exists_on_node
+    params:
+      node: cka-control-plane
+      path: /var/backups/etcd/mock-exam.db
+      min_bytes: 100000
+- id: mock-sa-exists
+  description: '[1pt] ServiceAccount mock-sa exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: serviceaccount
+      name: mock-sa
+      namespace: cka-mock
+- id: mock-role-exists
+  description: '[1pt] ClusterRole mock-pv-reader exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: clusterrole
+      name: mock-pv-reader
+- id: mock-binding-exists
+  description: '[1pt] ClusterRoleBinding mock-pv-bind exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: clusterrolebinding
+      name: mock-pv-bind
+- id: mock-pv-exists
+  description: '[1pt] PersistentVolume mock-pv exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: persistentvolume
+      name: mock-pv
+- id: mock-netpol-exists
+  description: '[1pt] NetworkPolicy mock-netpol exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: networkpolicy
+      name: mock-netpol
+      namespace: cka-mock
+- id: mock-worker-label
+  description: '[1pt] cka-worker has label exam=mock-a'
+  weight: 1
+  check:
+    type: node_state
+    params:
+      node: cka-worker
+      label: exam=mock-a
+- id: mock-configmap-exists
+  description: '[1pt] ConfigMap mock-settings exists'
+  weight: 1
+  check:
+    type: resource_exists
+    params:
+      kind: configmap
+      name: mock-settings
+      namespace: cka-mock
+- id: mock-configmap-value
+  description: '[1pt] mock-settings has MODE=exam'
+  weight: 1
+  check:
+    type: jsonpath_equals
+    params:
+      kind: configmap
+      name: mock-settings
+      namespace: cka-mock
+      path: data.MODE
+      expected: exam
+hints:
+- tier: 1
+  text: Budget the 120 minutes across 16 tasks. Secure the quick points first, then troubleshoot the broken
+    workload and validate your snapshots and network rules.
+- tier: 2
+  text: Use imperative generators for the ServiceAccount, ConfigMap, Deployment, and RBAC objects; inspect
+    Events and rollout status when workloads do not become Ready.
+- tier: 3
+  text: The exam combines RBAC, Deployments/Services, NetworkPolicy allow and deny, PV/PVC, pod repair,
+    node labels, ConfigMaps, and an ETCD snapshot. Use the chapter labs for syntax review before restarting.
+solution_md: '### Mock Exam A Debrief
+
+  Review missed objectives by domain and repeat the corresponding chapter mission. The weighted score
+  is calculated from all 16 objectives; the 66% threshold is applied to the weighted score within the
+  120-minute limit.'
+cluster_resources:
+- kind: clusterrole
+  name: mock-pv-reader
+- kind: clusterrolebinding
+  name: mock-pv-bind
+- kind: persistentvolume
+  name: mock-pv
+solution_script: "kubectl --context kind-cka -n cka-mock create serviceaccount mock-sa\nkubectl --context\
+  \ kind-cka create clusterrole mock-pv-reader --verb=get,list --resource=persistentvolumes\nkubectl --context\
+  \ kind-cka create clusterrolebinding mock-pv-bind --clusterrole=mock-pv-reader --serviceaccount=cka-mock:mock-sa\n\
+  kubectl --context kind-cka -n cka-mock create deployment mock-web --image=nginx:1.27-alpine --replicas=3\n\
+  kubectl --context kind-cka -n cka-mock expose deployment mock-web --name=mock-web-svc --port=80 --type=ClusterIP\n\
+  kubectl --context kind-cka -n cka-mock apply -f - <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\n\
+  metadata:\n  name: mock-netpol\n  namespace: cka-mock\nspec:\n  podSelector:\n    matchLabels:\n   \
+  \   app: mock-web\n  policyTypes: [Ingress]\n  ingress:\n    - from:\n        - podSelector:\n     \
+  \       matchLabels:\n              access: granted\n      ports:\n        - protocol: TCP\n       \
+  \   port: 80\nEOF\nkubectl --context kind-cka apply -f - <<'EOF'\napiVersion: v1\nkind: PersistentVolume\n\
+  metadata:\n  name: mock-pv\nspec:\n  capacity:\n    storage: 300Mi\n  accessModes: [ReadWriteOnce]\n\
+  \  storageClassName: mock-sc\n  hostPath:\n    path: /tmp/mock-pv\n---\napiVersion: v1\nkind: PersistentVolumeClaim\n\
+  metadata:\n  name: mock-pvc\n  namespace: cka-mock\nspec:\n  accessModes: [ReadWriteOnce]\n  storageClassName:\
+  \ mock-sc\n  resources:\n    requests:\n      storage: 200Mi\nEOF\nkubectl --context kind-cka -n cka-mock\
+  \ delete pod mock-broken --ignore-not-found\nkubectl --context kind-cka -n cka-mock run mock-broken\
+  \ --image=nginx:1.27-alpine --restart=Never\nkubectl --context kind-cka label node cka-worker exam=mock-a\
+  \ --overwrite\nkubectl --context kind-cka -n cka-mock create configmap mock-settings --from-literal=MODE=exam\n\
+  kubectl --context kind-cka -n cka-mock rollout status deployment/mock-web --timeout=120s\npodman exec\
+  \ cka-control-plane etcdctl snapshot save /var/backups/etcd/mock-exam.db --endpoints=https://127.0.0.1:2379\
+  \ --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key"

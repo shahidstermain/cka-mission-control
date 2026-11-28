@@ -1,0 +1,72 @@
+id: "09-control-plane-outage"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 2
+title: "Control Plane Outage (Broken Static Pod)"
+cka_domain: "Troubleshooting"
+difficulty: "advanced"
+par_minutes: 10
+xp: 300
+story: |
+  RED ALERT! Newly created pods are stuck in `Pending` forever because `kube-scheduler` on `cka-control-plane`
+  is crashing! Someone pushed a bad flag (`--bogus-flag=true`) to `/etc/kubernetes/manifests/kube-scheduler.yaml`.
+  Diagnose the control plane static pod on `cka-control-plane`, remove the invalid flag, wait for `kube-scheduler`
+  to recover, and verify pod `canary-pod` (`nginx:1.27-alpine`) in `lab-09-cp` gets scheduled and runs!
+namespace: "lab-09-cp"
+setup:
+  namespaces: ["lab-09-cp"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: |
+        cp /etc/kubernetes/manifests/kube-scheduler.yaml /tmp/kube-scheduler.yaml.bak
+        sed -i 's|- kube-scheduler|- kube-scheduler\n    - --bogus-flag=true|' /etc/kubernetes/manifests/kube-scheduler.yaml
+      cleanup_command: |
+        if [ -f /tmp/kube-scheduler.yaml.bak ]; then
+          mv /tmp/kube-scheduler.yaml.bak /etc/kubernetes/manifests/kube-scheduler.yaml
+        fi
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: canary-pod
+        namespace: lab-09-cp
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+objectives:
+  - id: "scheduler-running"
+    description: "Control plane pod 'kube-scheduler-cka-control-plane' is Running in kube-system"
+    check:
+      type: "pod_running"
+      params:
+        name: "kube-scheduler-cka-control-plane"
+        namespace: "kube-system"
+  - id: "canary-scheduled"
+    description: "Pod 'canary-pod' is scheduled and Running in 'lab-09-cp'"
+    check:
+      type: "pod_running"
+      params:
+        name: "canary-pod"
+        namespace: "lab-09-cp"
+hints:
+  - tier: 1
+    text: "Check `kubectl get pods -n kube-system` — `kube-scheduler-cka-control-plane` will be failing/restarting."
+  - tier: 2
+    text: "Exec into `cka-control-plane` (`podman exec -it cka-control-plane sh`) and inspect `/etc/kubernetes/manifests/kube-scheduler.yaml`."
+  - tier: 3
+    text: |
+      ```bash
+      podman exec cka-control-plane sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml
+      ```
+      Kubelet automatically restarts the static pod within ~15 seconds.
+solution_md: |
+  ### Control Plane Recovery
+  When `kube-scheduler` or `kube-controller-manager` fails, check `/etc/kubernetes/manifests/*.yaml` and `crictl ps -a` / `crictl logs` on the control-plane node.
+solution_script: |
+  podman exec cka-control-plane sh -c "sed -i '/--bogus-flag=true/d' /etc/kubernetes/manifests/kube-scheduler.yaml"
+  for i in $(seq 1 30); do
+    kubectl --context kind-cka -n lab-09-cp get pod canary-pod -o jsonpath='{.status.phase}' 2>/dev/null | grep -q Running && break
+    sleep 3
+  done

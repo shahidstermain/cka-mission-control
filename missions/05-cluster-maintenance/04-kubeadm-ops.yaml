@@ -1,0 +1,69 @@
+id: "05-kubeadm-ops"
+chapter: 5
+chapter_title: "Cluster Maintenance"
+order: 4
+title: "Kubeadm Certs, Join Tokens & Upgrade Plan"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 9
+xp: 240
+story: |
+  Master the `kubeadm` cluster administration commands tested heavily on the CKA!
+  SSH into `cka-control-plane` (`cka ssh cka-control-plane`) and complete all three tasks:
+  1. Run `kubeadm certs check-expiration` and save its full output to `/var/backups/etcd/cert-expiry.txt`.
+  2. Generate a fresh bootstrap worker join command using `kubeadm token create --print-join-command` and save it to `/var/backups/etcd/join-command.sh`.
+  3. Renew the API server TLS certificate (`kubeadm certs renew apiserver`) without downtime!
+namespace: "default"
+setup:
+  node_actions:
+    - node: "cka-control-plane"
+      command: "rm -f /var/backups/etcd/cert-expiry.txt /var/backups/etcd/join-command.sh"
+      cleanup_command: "rm -f /var/backups/etcd/cert-expiry.txt /var/backups/etcd/join-command.sh"
+objectives:
+  - id: "cert-expiry-saved"
+    description: "File /var/backups/etcd/cert-expiry.txt contains kubeadm certificate expiration report"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/cert-expiry.txt"
+        contains: "apiserver"
+  - id: "join-cmd-saved"
+    description: "File /var/backups/etcd/join-command.sh contains 'kubeadm join' with --token and --discovery-token-ca-cert-hash"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/join-command.sh"
+        contains: "kubeadm join"
+  - id: "cluster-still-healthy"
+    description: "API server remains healthy after 'kubeadm certs renew apiserver'"
+    check:
+      type: "pod_running"
+      params:
+        name: "kube-apiserver-cka-control-plane"
+        namespace: "kube-system"
+hints:
+  - tier: 1
+    text: "Run `cka ssh cka-control-plane` and explore `kubeadm certs --help` and `kubeadm token --help`."
+  - tier: 2
+    text: "`kubeadm certs check-expiration > /var/backups/etcd/cert-expiry.txt` and `kubeadm token create --print-join-command > /var/backups/etcd/join-command.sh`."
+  - tier: 3
+    text: |
+      ```bash
+      cka ssh cka-control-plane
+      kubeadm certs check-expiration > /var/backups/etcd/cert-expiry.txt
+      kubeadm token create --print-join-command > /var/backups/etcd/join-command.sh
+      kubeadm certs renew apiserver
+      ```
+solution_md: |
+  ### Kubeadm Upgrade Sequence (Memorize for CKA!)
+  1. Control plane: `apt-mark unhold kubeadm && apt-get install -y kubeadm=1.xx.x-* && kubeadm upgrade plan && kubeadm upgrade apply v1.xx.x`
+  2. Drain node -> upgrade `kubelet` & `kubectl` -> `systemctl daemon-reload && systemctl restart kubelet` -> uncordon node.
+  3. Worker nodes: `kubeadm upgrade node` (NOT `apply`!) + upgrade `kubelet` + restart `kubelet`.
+solution_script: |
+  podman exec cka-control-plane sh -c '
+    kubeadm certs check-expiration > /var/backups/etcd/cert-expiry.txt
+    kubeadm token create --print-join-command > /var/backups/etcd/join-command.sh
+    kubeadm certs renew apiserver
+  '

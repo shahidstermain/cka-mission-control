@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Local lab data and OS files
+.DS_Store
+*.db
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# TypeScript incremental build
+*.tsbuildinfo

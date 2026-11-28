@@ -1,0 +1,72 @@
+id: "06-rbac-lockdown"
+chapter: 6
+chapter_title: "Security"
+order: 1
+title: "RBAC Least-Privilege Lockdown"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "intermediate"
+par_minutes: 7
+xp: 200
+story: |
+  A telemetry auditor needs read-only access to `pods` and `deployments` in `lab-06-rbac` — nothing else.
+  Create ServiceAccount `auditor-sa`, Role `telemetry-reader` (`get,list,watch` on `pods` and `deployments`),
+  and RoleBinding `bind-auditor` binding them together in `lab-06-rbac`.
+namespace: "lab-06-rbac"
+objectives:
+  - id: "sa-exists"
+    description: "ServiceAccount 'auditor-sa' exists in 'lab-06-rbac'"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "serviceaccount"
+        name: "auditor-sa"
+        namespace: "lab-06-rbac"
+  - id: "can-get-pods"
+    description: "auditor-sa CAN get pods in 'lab-06-rbac'"
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "get"
+        resource: "pods"
+        namespace: "lab-06-rbac"
+        as_user: "system:serviceaccount:lab-06-rbac:auditor-sa"
+        expected: "yes"
+  - id: "can-list-deployments"
+    description: "auditor-sa CAN list deployments in 'lab-06-rbac'"
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "list"
+        resource: "deployments"
+        namespace: "lab-06-rbac"
+        as_user: "system:serviceaccount:lab-06-rbac:auditor-sa"
+        expected: "yes"
+  - id: "cannot-delete-pods"
+    description: "auditor-sa CANNOT delete pods in 'lab-06-rbac'"
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "delete"
+        resource: "pods"
+        namespace: "lab-06-rbac"
+        as_user: "system:serviceaccount:lab-06-rbac:auditor-sa"
+        expected: "no"
+hints:
+  - tier: 1
+    text: "Create all 3 objects imperatively with `kubectl -n lab-06-rbac create sa/role/rolebinding`."
+  - tier: 2
+    text: "`kubectl -n lab-06-rbac create role telemetry-reader --verb=get,list,watch --resource=pods,deployments`"
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-06-rbac create sa auditor-sa
+      kubectl -n lab-06-rbac create role telemetry-reader --verb=get,list,watch --resource=pods,deployments
+      kubectl -n lab-06-rbac create rolebinding bind-auditor --role=telemetry-reader --serviceaccount=lab-06-rbac:auditor-sa
+      ```
+solution_md: |
+  ### RBAC Verification
+  Always verify RBAC rules before moving on: `kubectl auth can-i <verb> <resource> --as=system:serviceaccount:<ns>:<sa> -n <ns>`.
+solution_script: |
+  kubectl --context kind-cka -n lab-06-rbac create sa auditor-sa
+  kubectl --context kind-cka -n lab-06-rbac create role telemetry-reader --verb=get,list,watch --resource=pods,deployments
+  kubectl --context kind-cka -n lab-06-rbac create rolebinding bind-auditor --role=telemetry-reader --serviceaccount=lab-06-rbac:auditor-sa

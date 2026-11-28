@@ -1,0 +1,109 @@
+id: "09-network-blackhole"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 4
+title: "Cross-Namespace Network Blackhole"
+cka_domain: "Troubleshooting"
+difficulty: "advanced"
+par_minutes: 9
+xp: 250
+story: |
+  Frontend pods (`role=frontend`) in `lab-09-net` are timing out when calling `payment-svc` (`app=payment`, port 80)
+  in the same namespace. A restrictive `deny-all` NetworkPolicy was applied, and the `allow-frontend` policy
+  has a typo in its `podSelector` (`role: front-end` instead of `role: frontend`). Fix `allow-frontend`
+  so `role=frontend` pods can reach `http://payment-svc`!
+namespace: "lab-09-net"
+setup:
+  namespaces: ["lab-09-net"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: payment-api
+        namespace: lab-09-net
+        labels:
+          app: payment
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: payment-svc
+        namespace: lab-09-net
+      spec:
+        selector:
+          app: payment
+        ports:
+          - port: 80
+            targetPort: 80
+    - |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: deny-all-ingress
+        namespace: lab-09-net
+      spec:
+        podSelector: {}
+        policyTypes: ["Ingress"]
+    - |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-frontend
+        namespace: lab-09-net
+      spec:
+        podSelector:
+          matchLabels:
+            app: payment
+        policyTypes: ["Ingress"]
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    role: front-end
+            ports:
+              - protocol: TCP
+                port: 80
+objectives:
+  - id: "frontend-can-connect"
+    description: "Pod with label role=frontend CAN reach http://payment-svc"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-09-net"
+        url: "http://payment-svc"
+        from_labels:
+          role: "frontend"
+        expect_success: true
+  - id: "other-still-blocked"
+    description: "Pod with label role=guest remains BLOCKED from http://payment-svc"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-09-net"
+        url: "http://payment-svc"
+        from_labels:
+          role: "guest"
+        expect_success: false
+hints:
+  - tier: 1
+    text: "Inspect all NetworkPolicies in `lab-09-net` with `kubectl get netpol -n lab-09-net -o yaml`."
+  - tier: 2
+    text: "Look closely at `allow-frontend`: `role: front-end` vs `role: frontend`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-09-net patch netpol allow-frontend --type='json' \
+        -p='[{"op":"replace","path":"/spec/ingress/0/from/0/podSelector/matchLabels/role","value":"frontend"}]'
+      ```
+solution_md: |
+  ### Additive NetworkPolicies
+  NetworkPolicies are additive (union of all matching policies). Fixing `allow-frontend` opens port 80 for `role=frontend` while `deny-all-ingress` keeps everyone else blocked.
+solution_script: |
+  kubectl --context kind-cka -n lab-09-net patch netpol allow-frontend --type=json -p='[{"op":"replace","path":"/spec/ingress/0/from/0/podSelector/matchLabels/role","value":"frontend"}]'

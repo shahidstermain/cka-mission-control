@@ -1,0 +1,99 @@
+id: "08-crd-cni-inspect"
+chapter: 8
+chapter_title: "Networking"
+order: 4
+title: "CRDs, Custom Resources & CRI/CNI Extension Recon"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "intermediate"
+par_minutes: 8
+xp: 200
+story: |
+  The CKA curriculum tests **CustomResourceDefinitions (CRDs)** and Kubernetes extension interfaces (CNI, CRI, CSI):
+  1. Create a Namespaced CRD named `satellites.telemetry.nebula.io` (group `telemetry.nebula.io`, version `v1`, kind `Satellite`, plural `satellites`, with schema property `spec.orbitKm` of type `integer`).
+  2. Create a `Satellite` custom resource named `voyager-x` in `lab-08-crd` with `spec.orbitKm: 550`.
+  3. Inspect `cka-worker`'s kubelet config (`/var/lib/kubelet/config.yaml`) for `containerRuntimeEndpoint` and record it in ConfigMap `ext-interfaces` (`cri_endpoint=unix:///run/containerd/containerd.sock`) in `lab-08-crd`.
+namespace: "lab-08-crd"
+cluster_resources:
+  - kind: "crd"
+    name: "satellites.telemetry.nebula.io"
+objectives:
+  - id: "crd-exists"
+    description: "CRD 'satellites.telemetry.nebula.io' is Established"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "crd"
+        name: "satellites.telemetry.nebula.io"
+  - id: "cr-orbit-value"
+    description: "Custom resource Satellite 'voyager-x' in 'lab-08-crd' has spec.orbitKm == 550"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "satellite"
+        name: "voyager-x"
+        namespace: "lab-08-crd"
+        path: "spec.orbitKm"
+        expected: 550
+  - id: "cri-endpoint-cm"
+    description: "ConfigMap 'ext-interfaces' records cri_endpoint == 'unix:///run/containerd/containerd.sock'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "ext-interfaces"
+        namespace: "lab-08-crd"
+        path: "data.cri_endpoint"
+        expected: "unix:///run/containerd/containerd.sock"
+hints:
+  - tier: 1
+    text: "Inspect an existing CRD (`kubectl get crd gateways.gateway.networking.k8s.io -o yaml | head -n 40`) to recall the `apiextensions.k8s.io/v1` structure!"
+  - tier: 2
+    text: "Under `versions[0].schema.openAPIV3Schema`, use `type: object, properties: {spec: {type: object, properties: {orbitKm: {type: integer}}}}`."
+  - tier: 3
+    text: |
+      Apply `CustomResourceDefinition/satellites.telemetry.nebula.io`, then `Satellite/voyager-x` (`spec: {orbitKm: 550}`), and `kubectl -n lab-08-crd create cm ext-interfaces --from-literal=cri_endpoint=unix:///run/containerd/containerd.sock`.
+solution_md: |
+  ### CRDs & Extension Interfaces
+  - **CRI**: `containerRuntimeEndpoint` in `/var/lib/kubelet/config.yaml` (`crictl` uses `/etc/crictl.yaml`).
+  - **CNI**: `/etc/cni/net.d/` configs + `/opt/cni/bin/` binaries.
+  - **CSI**: `kubectl get csidrivers,csinodes,storageclasses`.
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: apiextensions.k8s.io/v1
+  kind: CustomResourceDefinition
+  metadata:
+    name: satellites.telemetry.nebula.io
+  spec:
+    group: telemetry.nebula.io
+    names:
+      plural: satellites
+      singular: satellite
+      kind: Satellite
+      shortNames: ["sat"]
+    scope: Namespaced
+    versions:
+      - name: v1
+        served: true
+        storage: true
+        schema:
+          openAPIV3Schema:
+            type: object
+            properties:
+              spec:
+                type: object
+                properties:
+                  orbitKm:
+                    type: integer
+  EOF
+  sleep 2
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: telemetry.nebula.io/v1
+  kind: Satellite
+  metadata:
+    name: voyager-x
+    namespace: lab-08-crd
+  spec:
+    orbitKm: 550
+  EOF
+  kubectl --context kind-cka -n lab-08-crd create cm ext-interfaces \
+    --from-literal=cri_endpoint=unix:///run/containerd/containerd.sock

@@ -1,0 +1,102 @@
+id: "08-ingress-routing"
+chapter: 8
+chapter_title: "Networking"
+order: 2
+title: "Ingress Path & Host Routing"
+cka_domain: "Services & Networking"
+difficulty: "intermediate"
+par_minutes: 8
+xp: 200
+story: |
+  Two services exist in `lab-08-ingress`: `video-svc` (port 80) and `audio-svc` (port 80).
+  Create an Ingress named `media-ingress` in `lab-08-ingress` with `ingressClassName: nginx`, host `media.nebula.local`,
+  routing `/video` (`Prefix`) → `video-svc:80` and `/audio` (`Prefix`) → `audio-svc:80`.
+grading_note: "To keep local cluster RAM low, no NGINX Ingress Controller pod is running; this lab grades the Ingress resource specification against the Kubernetes API."
+namespace: "lab-08-ingress"
+setup:
+  namespaces: ["lab-08-ingress"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: video-svc
+        namespace: lab-08-ingress
+      spec:
+        selector:
+          app: video
+        ports:
+          - port: 80
+            targetPort: 80
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: audio-svc
+        namespace: lab-08-ingress
+      spec:
+        selector:
+          app: audio
+        ports:
+          - port: 80
+            targetPort: 80
+objectives:
+  - id: "ingress-class"
+    description: "Ingress 'media-ingress' sets spec.ingressClassName == 'nginx'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "ingress"
+        name: "media-ingress"
+        namespace: "lab-08-ingress"
+        path: "spec.ingressClassName"
+        expected: "nginx"
+  - id: "ingress-host"
+    description: "Ingress rule[0].host is 'media.nebula.local'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "ingress"
+        name: "media-ingress"
+        namespace: "lab-08-ingress"
+        path: "spec.rules[0].host"
+        expected: "media.nebula.local"
+  - id: "ingress-video-path"
+    description: "Path[0] routes /video to video-svc"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "ingress"
+        name: "media-ingress"
+        namespace: "lab-08-ingress"
+        path: "spec.rules[0].http.paths[0].backend.service.name"
+        expected: "video-svc"
+  - id: "ingress-audio-path"
+    description: "Path[1] routes /audio to audio-svc"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "ingress"
+        name: "media-ingress"
+        namespace: "lab-08-ingress"
+        path: "spec.rules[0].http.paths[1].backend.service.name"
+        expected: "audio-svc"
+hints:
+  - tier: 1
+    text: "Use `kubectl create ingress media-ingress --class=nginx --rule=...` to build the entire Ingress in one command!"
+  - tier: 2
+    text: "Appending `*` to the path (`host/video*=video-svc:80`) sets `pathType: Prefix`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-08-ingress create ingress media-ingress --class=nginx \
+        --rule="media.nebula.local/video*=video-svc:80" \
+        --rule="media.nebula.local/audio*=audio-svc:80"
+      ```
+solution_md: |
+  ### Imperative Ingress One-Liner
+  `kubectl create ingress <name> --class=nginx --rule="host/path*=svc:port"` avoids memorizing nested `rules[].http.paths[].backend.service.port.number` YAML!
+solution_script: |
+  kubectl --context kind-cka -n lab-08-ingress create ingress media-ingress --class=nginx \
+    --rule="media.nebula.local/video*=video-svc:80" \
+    --rule="media.nebula.local/audio*=audio-svc:80"

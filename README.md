@@ -1,0 +1,209 @@
+<div align="center">
+
+# ⎈ K8s Mission Control
+
+### Learn Kubernetes by fixing a real cluster, not by watching videos.
+
+**41 hands-on missions · a live 3-node cluster on your laptop · auto-graded against the real API server · a Mentor that reads *your* cluster and coaches you when you're stuck**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Missions](https://img.shields.io/badge/missions-41-8A2BE2)
+![Kubernetes](https://img.shields.io/badge/kubernetes-v1.3x-326CE5?logo=kubernetes&logoColor=white)
+![CKA](https://img.shields.io/badge/exam-CKA-0A66C2)
+![Runs on](https://img.shields.io/badge/runs%20on-Kind%20%2B%20Podman-FFD43B)
+
+[Quick start](#-quick-start) ·
+[Curriculum](#-curriculum) ·
+[The Mentor](#-the-mentor) ·
+[Exam Mode](#-exam-mode) ·
+[Docs](docs/) ·
+[Contributing](CONTRIBUTING.md)
+
+</div>
+
+---
+
+## Why this exists
+
+Reading about taints doesn't prepare you for a `NoSchedule` taint on the only node that has your disk. The CKA is a **performance exam**: you get a terminal, a clock, and a broken cluster.
+
+K8s Mission Control gives you exactly that, locally and for free:
+
+- 🛰️ A **story-driven mission** drops you into a cluster that is misconfigured, half-built, or on fire.
+- ⌨️ You fix it with plain `kubectl`, in your own terminal, exactly as in the exam.
+- ✅ `cka check` **grades the live cluster** (pods running, endpoints populated, RBAC actually allows what it should, etcd snapshot really exists), not your answers to a quiz.
+- 🧭 Stuck? **The Mentor** inspects *your* cluster, tells you which objective is failing and what the API server says about it, then asks the right Socratic question. No spoilers unless you ask.
+- ⏱️ The timer, par bonus and exam mode train the one skill tutorials can't: **speed under pressure**.
+
+> **Credit where it's due.** The curriculum's *topic order* follows the excellent open-source
+> [KodeKloud Certified Kubernetes Administrator course](https://github.com/kodekloudhub/certified-kubernetes-administrator-course).
+> That repository is the foundation this project was built on. See [CREDITS.md](CREDITS.md).
+
+## ✨ Features
+
+| | |
+|---|---|
+| **41 missions, 11 chapters** | From `kubectl run` to etcd disaster recovery, plus two 15-min lightning labs and two full 120-min mock exams. 150 auto-graded objectives, ~9,900 XP. |
+| **Real cluster, real faults** | 3-node Kind cluster on Podman with Calico (NetworkPolicies truly enforce), Metrics Server, Gateway API CRDs, etcd tooling. Missions break kubelets, static pods and DNS for real. |
+| **Verifies outcomes, not commands** | 16 check types (`pod_running`, `rbac_can_i`, `service_endpoints`, `connectivity_check`, `helm_release`, `hpa_state`, …) query the cluster. Any valid solution passes. |
+| **🧭 The Mentor** | Live-cluster-aware coaching with stuck detection (time vs par + failed checks). [Details](#-the-mentor). |
+| **3-tier hints with a real cost** | Nudge (free) → Pattern (-10% XP) → Full solution (-25% XP). Finishing under par earns +20%. |
+| **Exam Mode** | Hints and solutions locked, hard clock, work after time-up doesn't count. |
+| **Dashboard + CLI** | Gamified React dashboard (campaign map, live cluster topology, field manual) *and* a full `cka` CLI. |
+| **Pause without losing anything** | `cka pause` freezes the timer **and hibernates Kind + the Podman VM** (reclaims ~6 GB RAM). `cka resume` continues to the second. |
+| **Self-testing missions** | Every mission ships a reference solution; `cka selftest` proves it's solvable and gradable on a live cluster. |
+| **Honest by design** | Missions that can only be graded on the spec (e.g. no ingress controller installed) say so in a `grading_note`. |
+
+## 🚀 Quick start
+
+**Requirements:** macOS · Homebrew · Python 3.11+ · Node 18+ · `podman`, `kind`, `kubectl`, `helm` (default VM: 4 CPU / 6 GB RAM / 30 GB disk).
+
+```bash
+brew install podman kind kubectl helm
+
+git clone https://github.com/shahidstermain/cka-mission-control.git
+cd cka-mission-control
+
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+
+(cd web && npm install && npm run build)   # dashboard bundle (served by `cka ui`)
+
+eval "$(cka env)"        # exam-style shell: alias k, $do, $now, $CKA_WS, nssh; selects kind-cka
+cka cluster up           # first run pulls images: creates the VM, 3 nodes, Calico, Metrics Server...
+cka list                 # see the campaign
+cka start 01-imperative-launchpad
+```
+
+Do the mission in your terminal, then:
+
+```bash
+cka check                # grade your cluster
+cka mentor               # stuck? get coached
+cka hint 1               # nudge (free)
+cka pause                # done for today: freeze timer, hibernate cluster
+```
+
+Prefer a UI? Run `cka ui` and open **http://localhost:3847**.
+
+Full walkthrough: **[docs/getting-started.md](docs/getting-started.md)** · Problems? **[docs/troubleshooting.md](docs/troubleshooting.md)**
+
+## 🧭 The Mentor
+
+Static hints give every learner the same text. The Mentor looks at **your** cluster:
+
+*Illustrative output of `cka mentor`:*
+
+```text
+╭──────────────── Mentor · 09-broken-app-trio ────────────────╮
+│ Stuck-o-meter  ▓▓▓▓░░  Stuck   (4 failed checks, 118% of par)│
+│                                                              │
+│ Focus   Deployment 'api' has 2/2 ready replicas              │
+│ Your cluster says                                            │
+│   Deployment api: 0/2 ready (2 updated), expected 2          │
+│ Ask yourself                                                 │
+│   Compare `get deploy` with `rollout status`: which number   │
+│   is off?                                                    │
+│                                                              │
+│ Debug ladder                                                 │
+│   1. Observe  2. Hypothesize  3. Change ONE thing, re-observe│
+│                                                              │
+│ Free Tier-1 nudge unlocked ·  next hint: Tier 2 (-10% XP)    │
+╰──────────────────────────────────────────────────────────────╯
+```
+
+- **Runs the real verifier** on your cluster (never records an attempt, never costs XP).
+- **Picks the first failing objective** and shows the API server's own message for it.
+- **Asks a Socratic question** matched to the failing check type (RBAC → "what does `auth can-i` say?").
+- **Detects when you're stuck** from time vs par and failed `cka check` runs, and only then surfaces the free Tier-1 nudge.
+- **Never leaks Tier-2/3 content.** Those stay opt-in and cost XP.
+- In **Exam Mode** the Mentor goes silent (pacing only), like the real exam.
+
+More: [docs/mentor.md](docs/mentor.md)
+
+## 🎓 Curriculum
+
+Mapped to the five CKA domains and their exam weights.
+
+| # | Chapter | Missions | Highlights |
+|---|---------|:--:|---|
+| 1 | Core Concepts | 4 | Imperative speed, namespaces & labels, control-plane recon, JSONPath reports |
+| 2 | Scheduling | 6 | nodeName/nodeSelector, taints & affinity, DaemonSets, static pods, quotas & priority, **custom scheduler** |
+| 3 | Logging & Monitoring | 3 | Metrics Server hog hunt, multi-container log forensics, HPA v2 |
+| 4 | App Lifecycle | 4 | Rolling update + rollback, ConfigMaps/Secrets, native sidecars, Helm & Kustomize |
+| 5 | Cluster Maintenance | 4 | Drain/cordon, **etcd backup**, **etcd restore**, kubeadm certs/tokens/upgrade plan |
+| 6 | Security | 5 | RBAC lockdown, CSR flow, SecurityContexts, kubeconfig contexts, **zero-trust NetworkPolicies** |
+| 7 | Storage | 2 | Static PV/PVC, dynamic StorageClass |
+| 8 | Networking | 4 | CoreDNS outage, Ingress, **Gateway API**, CRDs/CNI/CRI |
+| 9 | Troubleshooting | 5 | Broken app trio, **control-plane outage**, worker quarantine, network blackhole, **dead kubelet** |
+| 10 | Lightning Labs | 2 | 15-minute mixed speed drills (Exam Mode) |
+| 11 | Mock Exams | 2 | **Two full 120-minute, 66%-to-pass exams** (Exam Mode) |
+
+Full table with par times and XP: [docs/curriculum.md](docs/curriculum.md)
+
+## ⏱️ Exam Mode
+
+Chapters 10 and 11 run like the real thing:
+
+- Hints and the solution are **locked** (override with `--force`, which forfeits the unassisted run).
+- The clock is **hard**: if you pass the checks after time is up, the attempt still fails.
+- Mock exams are scored per objective with a **66%** pass mark.
+
+## 🗺️ How it works
+
+```mermaid
+flowchart LR
+    You([You + kubectl]) -->|fix| K[(kind-cka<br/>3 nodes on Podman)]
+    CLI[cka CLI<br/>Typer + Rich] --> R[LabRunner]
+    UI[React dashboard] -->|REST| API[FastAPI :3847] --> R
+    R -->|seed / reset faults| K
+    R --> V[Verifier<br/>16 check types]
+    V -->|query live state| K
+    R --> M[Mentor]
+    V --> M
+    R <--> DB[(SQLite<br/>XP, streak, timer)]
+    Y[missions/*.yaml<br/>declarative] --> R
+```
+
+Missions are **declarative YAML**: setup, graded objectives, hints, a reference solution. Adding one needs zero Python. See [docs/writing-missions.md](docs/writing-missions.md) and [docs/architecture.md](docs/architecture.md).
+
+## 🧰 CLI at a glance
+
+```text
+cka cluster up|down|pause|resume|status     manage the lab cluster
+cka list [--chapter N]                      campaign + your progress
+cka start <id>   cka reset                  (re)seed a mission from a clean baseline
+cka check                                   grade the live cluster
+cka mentor                                  live-cluster coaching (free)
+cka hint 1|2|3   cka solution               progressive hints / solution
+cka cheat [topic]                           exam-grade command cheat sheet
+cka ssh [node]                              shell into a Kind node (kubelet, static pods, etcd)
+cka pause | resume | exit [--destroy]       save RAM/CPU; freeze or resume the timer
+cka ui [--pause-on-exit]                    web dashboard on :3847
+cka selftest [id] [--chapter N]             prove missions are solvable (contributors)
+```
+
+Reference: [docs/cli-reference.md](docs/cli-reference.md)
+
+## 🧪 Quality
+
+- `pytest` covers the engine, verifiers, Mentor, DB (timer freeze, migrations), API (exam-mode locks, pause) and a **mission lint** (unique slots, 3 hint tiers, cluster-scoped cleanup declared, exam stories state every checked name).
+- `cka selftest` runs every mission's reference solution against a live cluster and asserts that the mission does **not** pass before the solution and grades as passed after it, then restores the baseline.
+
+## 🤝 Contributing
+
+Missions are the easiest contribution: one YAML file. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/writing-missions.md](docs/writing-missions.md). Ideas wanted: more troubleshooting scenarios, `kubeadm upgrade` on a real multi-version cluster, Linux/WSL bootstrap, Ingress controller missions.
+
+## 🙏 Credits & license
+
+- Curriculum topic order inspired by **[kodekloudhub/certified-kubernetes-administrator-course](https://github.com/kodekloudhub/certified-kubernetes-administrator-course)**. All mission content here is original; no KodeKloud course material is copied. If you want guided video lessons to go with these labs, KodeKloud's CKA course is the natural companion.
+- Built on [Kind](https://kind.sigs.k8s.io/), [Podman](https://podman.io/), [Calico](https://www.tigera.io/project-calico/), [Typer](https://typer.tiangolo.com/), [Rich](https://github.com/Textualize/rich), [FastAPI](https://fastapi.tiangolo.com/), [React](https://react.dev/) and [Vite](https://vitejs.dev/). Details in [CREDITS.md](CREDITS.md).
+- Licensed under the [MIT License](LICENSE).
+
+*Not affiliated with or endorsed by KodeKloud, the CNCF or The Linux Foundation. "CKA" and "Certified Kubernetes Administrator" are marks of The Linux Foundation.*
+
+<div align="center">
+
+**If this helped you pass (or fail better), a ⭐ helps others find it.**
+
+</div>

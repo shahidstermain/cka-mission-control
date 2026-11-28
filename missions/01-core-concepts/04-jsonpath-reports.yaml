@@ -1,0 +1,88 @@
+id: "01-jsonpath-reports"
+chapter: 1
+chapter_title: "Core Concepts"
+order: 4
+title: "JSONPath & Custom-Columns Reporting"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "intermediate"
+par_minutes: 7
+xp: 160
+story: |
+  A staple CKA exam task asks you to query cluster state with `-o jsonpath` or `-o custom-columns` and write the exact output to a file.
+  Using `$CKA_WS` (`~/.cka-mission-control/workspace`):
+  1. Write all node names and their InternalIPs using `-o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address --no-headers` to `~/.cka-mission-control/workspace/node-ips.txt`.
+  2. List the pod names in `lab-01-json` sorted by name (`--sort-by=.metadata.name`) using `-o jsonpath='{.items[*].metadata.name}'` into `~/.cka-mission-control/workspace/sorted-pods.txt`.
+namespace: "lab-01-json"
+setup:
+  namespaces: ["lab-01-json"]
+  cleanup_workspace: ["node-ips.txt", "sorted-pods.txt"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: probe-b
+        namespace: lab-01-json
+      spec:
+        containers:
+          - name: busy
+            image: busybox:1.36
+            command: ["sleep", "3600"]
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: probe-a
+        namespace: lab-01-json
+      spec:
+        containers:
+          - name: busy
+            image: busybox:1.36
+            command: ["sleep", "3600"]
+objectives:
+  - id: "node-ips-file"
+    description: "File ~/.cka-mission-control/workspace/node-ips.txt matches exact custom-columns output"
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/node-ips.txt"
+        equals_kubectl_output:
+          - "get"
+          - "nodes"
+          - "-o"
+          - "custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address"
+          - "--no-headers"
+  - id: "sorted-pods-file"
+    description: "File ~/.cka-mission-control/workspace/sorted-pods.txt matches the exact name-sorted jsonpath output"
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/sorted-pods.txt"
+        equals_kubectl_output:
+          - "-n"
+          - "lab-01-json"
+          - "get"
+          - "pods"
+          - "--sort-by=.metadata.name"
+          - "-o"
+          - "jsonpath={.items[*].metadata.name}"
+hints:
+  - tier: 1
+    text: "Test your `kubectl get ... -o custom-columns=...` and `-o jsonpath=...` in the terminal first, then redirect `>` to the file."
+  - tier: 2
+    text: "`kubectl get nodes -o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address --no-headers > ~/.cka-mission-control/workspace/node-ips.txt`"
+  - tier: 3
+    text: |
+      ```bash
+      kubectl get nodes -o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address --no-headers \
+        > ~/.cka-mission-control/workspace/node-ips.txt
+      kubectl -n lab-01-json get pods --sort-by=.metadata.name -o jsonpath='{.items[*].metadata.name}' \
+        > ~/.cka-mission-control/workspace/sorted-pods.txt
+      ```
+solution_md: |
+  ### JSONPath & Custom-Columns Exam Tips
+  `custom-columns=COL:.path.to.field` + `--no-headers` + `--sort-by=.path` solves 90% of CKA reporting tasks cleanly without complex JSONPath filter syntax.
+solution_script: |
+  rm -f ~/.cka-mission-control/workspace/node-ips.txt ~/.cka-mission-control/workspace/sorted-pods.txt
+  kubectl --context kind-cka get nodes -o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address --no-headers > ~/.cka-mission-control/workspace/node-ips.txt
+  kubectl --context kind-cka -n lab-01-json get pods --sort-by=.metadata.name -o jsonpath='{.items[*].metadata.name}' > ~/.cka-mission-control/workspace/sorted-pods.txt

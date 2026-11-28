@@ -1,0 +1,125 @@
+id: "10-lightning-lab-2"
+chapter: 10
+chapter_title: "Lightning Labs"
+order: 2
+title: "Lightning Lab 2 (Troubleshooting & Storage)"
+cka_domain: "Mixed"
+difficulty: "exam"
+par_minutes: 15
+xp: 380
+exam_mode: true
+pass_percentage: 80
+story: |
+  LIGHTNING LAB 2 — 15-minute troubleshooting & storage drill in `lightning-2`:
+  1. Fix pod `ll2-fixme` (currently failing command `slp 3600` → `sleep 3600`).
+  2. Create PV `ll2-pv` (`200Mi`, `ReadWriteOnce`, `hostPath: /tmp/ll2`, `storageClassName: manual`) and PVC `ll2-pvc` (`100Mi`, `storageClassName: manual`) so it is Bound.
+  3. Label `cka-worker` with `tier=ll2` and schedule pod `ll2-pinned` (`nginx:1.27-alpine`) onto `cka-worker` via `nodeSelector`.
+  4. Take an ETCD snapshot to `/var/backups/etcd/ll2-snap.db` on `cka-control-plane`.
+namespace: "lightning-2"
+cluster_resources:
+  - kind: "pv"
+    name: "ll2-pv"
+setup:
+  namespaces: ["lightning-2"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: "rm -f /var/backups/etcd/ll2-snap.db"
+      cleanup_command: "rm -f /var/backups/etcd/ll2-snap.db"
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: ll2-fixme
+        namespace: lightning-2
+      spec:
+        containers:
+          - name: busy
+            image: busybox:1.36
+            command: ["sh", "-c", "slp 3600"]
+objectives:
+  - id: "ll2-fixme-running"
+    description: "Pod 'll2-fixme' is Running and Ready"
+    check:
+      type: "pod_running"
+      params:
+        name: "ll2-fixme"
+        namespace: "lightning-2"
+  - id: "ll2-pvc-bound"
+    description: "PVC 'll2-pvc' is Bound in 'lightning-2'"
+    check:
+      type: "pvc_bound"
+      params:
+        name: "ll2-pvc"
+        namespace: "lightning-2"
+        storage_class: "manual"
+  - id: "ll2-pinned-running"
+    description: "Pod 'll2-pinned' is Running on 'cka-worker'"
+    check:
+      type: "pod_running"
+      params:
+        name: "ll2-pinned"
+        namespace: "lightning-2"
+        node: "cka-worker"
+  - id: "ll2-etcd-snap"
+    description: "ETCD snapshot exists at /var/backups/etcd/ll2-snap.db"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/ll2-snap.db"
+        min_bytes: 100000
+hints:
+  - tier: 1
+    text: "Use `kubectl get pod ll2-fixme -o yaml > f.yaml`, fix `slp` -> `sleep`, and `kubectl replace --force -f f.yaml`."
+  - tier: 2
+    text: "Remember `PV` is cluster-scoped while `PVC` is in `lightning-2`."
+  - tier: 3
+    text: |
+      Fix `ll2-fixme` with `replace --force`, create `ll2-pv` + `ll2-pvc`, label `cka-worker` with `tier=ll2` and apply `ll2-pinned` with `nodeSelector`, then save ETCD snapshot to `/var/backups/etcd/ll2-snap.db`.
+solution_md: |
+  ### Lightning Lab 2 Debrief
+  Combining pod replacement, PV/PVC binding, nodeSelector, and ETCD snapshots in 15 minutes mirrors real CKA exam pacing.
+solution_script: |
+  kubectl --context kind-cka -n lightning-2 delete pod ll2-fixme --ignore-not-found
+  kubectl --context kind-cka -n lightning-2 run ll2-fixme --image=busybox:1.36 --restart=Never --command -- sh -c 'sleep 3600'
+  kubectl --context kind-cka apply -f - <<'EOF'
+  apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    name: ll2-pv
+  spec:
+    capacity:
+      storage: 200Mi
+    accessModes: [ReadWriteOnce]
+    storageClassName: manual
+    hostPath:
+      path: /tmp/ll2
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: ll2-pvc
+    namespace: lightning-2
+  spec:
+    accessModes: [ReadWriteOnce]
+    storageClassName: manual
+    resources:
+      requests:
+        storage: 100Mi
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: ll2-pinned
+    namespace: lightning-2
+  spec:
+    nodeSelector:
+      tier: ll2
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF
+  kubectl --context kind-cka label node cka-worker tier=ll2 --overwrite
+  kubectl --context kind-cka -n lightning-2 wait --for=condition=Ready pod/ll2-pinned --timeout=120s
+  podman exec cka-control-plane sh -c 'ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key snapshot save /var/backups/etcd/ll2-snap.db'

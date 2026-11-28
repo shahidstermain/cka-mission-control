@@ -1,0 +1,71 @@
+id: "01-control-plane-recon"
+chapter: 1
+chapter_title: "Core Concepts"
+order: 3
+title: "Control Plane Anatomy Recon"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "beginner"
+par_minutes: 6
+xp: 140
+story: |
+  Before you can fix a broken control plane in the CKA exam, you need to know its anatomy cold.
+  Inspect `kube-system` and node `cka-control-plane`, then create ConfigMap `cluster-recon` in `lab-01-recon` with:
+  - `apiserver_pod=kube-apiserver-cka-control-plane`
+  - `control_plane_ip=<exact InternalIP of cka-control-plane>`
+  - `cni_config=10-calico.conflist` (verify inside `/etc/cni/net.d` on `cka-control-plane`)
+namespace: "lab-01-recon"
+objectives:
+  - id: "recon-apiserver-key"
+    description: "ConfigMap 'cluster-recon' has data.apiserver_pod == 'kube-apiserver-cka-control-plane'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "cluster-recon"
+        namespace: "lab-01-recon"
+        path: "data.apiserver_pod"
+        expected: "kube-apiserver-cka-control-plane"
+  - id: "recon-ip-exact"
+    description: "ConfigMap 'cluster-recon' data.control_plane_ip matches exact InternalIP of cka-control-plane"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "cluster-recon"
+        namespace: "lab-01-recon"
+        path: "data.control_plane_ip"
+        expected: "cka-control-plane"
+        mode: "equals_node_ip"
+  - id: "recon-cni"
+    description: "ConfigMap 'cluster-recon' has data.cni_config == '10-calico.conflist'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "cluster-recon"
+        namespace: "lab-01-recon"
+        path: "data.cni_config"
+        expected: "10-calico.conflist"
+hints:
+  - tier: 1
+    text: "Use `kubectl get node cka-control-plane -o wide` and `cka ssh cka-control-plane` to inspect `/etc/cni/net.d`."
+  - tier: 2
+    text: "Extract the IP cleanly via `kubectl get node cka-control-plane -o jsonpath='{.status.addresses[?(@.type==\"InternalIP\")].address}'`."
+  - tier: 3
+    text: |
+      ```bash
+      IP=$(kubectl get node cka-control-plane -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+      kubectl -n lab-01-recon create cm cluster-recon \
+        --from-literal=apiserver_pod=kube-apiserver-cka-control-plane \
+        --from-literal=control_plane_ip="$IP" \
+        --from-literal=cni_config=10-calico.conflist
+      ```
+solution_md: |
+  ### Control Plane & CNI Paths
+  Memorize these 3 paths on every node: `/etc/kubernetes/manifests/` (static pods), `/var/lib/kubelet/config.yaml` (kubelet config), and `/etc/cni/net.d/` (active CNI plugin config).
+solution_script: |
+  IP=$(kubectl --context kind-cka get node cka-control-plane -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+  kubectl --context kind-cka -n lab-01-recon create cm cluster-recon \
+    --from-literal=apiserver_pod=kube-apiserver-cka-control-plane \
+    --from-literal=control_plane_ip="$IP" \
+    --from-literal=cni_config=10-calico.conflist

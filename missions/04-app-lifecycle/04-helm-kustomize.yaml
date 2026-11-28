@@ -1,0 +1,136 @@
+id: "04-helm-kustomize"
+chapter: 4
+chapter_title: "Application Lifecycle Management"
+order: 4
+title: "Helm Releases & Kustomize Overlays"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "intermediate"
+par_minutes: 9
+xp: 220
+story: |
+  Both **Helm** and **Kustomize** are explicit requirements on the current CKA blueprint!
+  Starter assets have been generated on `cka-control-plane` at `/root/ch04-pkg` (copy or inspect via `podman cp` / `cka ssh cka-control-plane` — `kubectl` and `helm` also work directly from your Mac against `~/.cka-mission-control/workspace/ch04-pkg` if copied, or see `/root/ch04-pkg`!):
+  1. Install the local Helm chart `/root/ch04-pkg/nebula-chart` (or copy it locally) as release `telemetry-rel` in namespace `lab-04-pkg`, then run `helm upgrade` setting `replicaCount=2` so `telemetry-rel` reaches **revision 2** with 2 replicas!
+  2. Apply the Kustomize production overlay in `/root/ch04-pkg/kustomize/overlays/prod` into `lab-04-pkg` using `kubectl apply -k` (which prefixes resources with `prod-` and scales `prod-radar` to 2 replicas).
+namespace: "lab-04-pkg"
+setup:
+  namespaces: ["lab-04-pkg"]
+  cleanup_workspace: ["ch04-pkg"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: |
+        rm -rf /root/ch04-pkg && mkdir -p /root/ch04-pkg/nebula-chart/templates /root/ch04-pkg/kustomize/base /root/ch04-pkg/kustomize/overlays/prod
+        cat <<'EOF' > /root/ch04-pkg/nebula-chart/Chart.yaml
+        apiVersion: v2
+        name: nebula-chart
+        version: 0.1.0
+        appVersion: "1.27"
+        EOF
+        cat <<'EOF' > /root/ch04-pkg/nebula-chart/values.yaml
+        replicaCount: 1
+        image: nginx:1.27-alpine
+        EOF
+        cat <<'EOF' > /root/ch04-pkg/nebula-chart/templates/deployment.yaml
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: {{ .Release.Name }}-web
+        spec:
+          replicas: {{ .Values.replicaCount }}
+          selector:
+            matchLabels:
+              app: {{ .Release.Name }}-web
+          template:
+            metadata:
+              labels:
+                app: {{ .Release.Name }}-web
+            spec:
+              containers:
+                - name: nginx
+                  image: {{ .Values.image }}
+        EOF
+        cat <<'EOF' > /root/ch04-pkg/kustomize/base/deployment.yaml
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: radar
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: radar
+          template:
+            metadata:
+              labels:
+                app: radar
+            spec:
+              containers:
+                - name: nginx
+                  image: nginx:1.27-alpine
+        EOF
+        cat <<'EOF' > /root/ch04-pkg/kustomize/base/kustomization.yaml
+        apiVersion: kustomize.config.k8s.io/v1beta1
+        kind: Kustomization
+        resources:
+          - deployment.yaml
+        EOF
+        cat <<'EOF' > /root/ch04-pkg/kustomize/overlays/prod/kustomization.yaml
+        apiVersion: kustomize.config.k8s.io/v1beta1
+        kind: Kustomization
+        namespace: lab-04-pkg
+        namePrefix: prod-
+        resources:
+          - ../../base
+        replicas:
+          - name: radar
+            count: 2
+        EOF
+      cleanup_command: "rm -rf /root/ch04-pkg"
+objectives:
+  - id: "helm-rel-upgraded"
+    description: "Helm release 'telemetry-rel' is deployed in 'lab-04-pkg' at revision >= 2"
+    check:
+      type: "helm_release"
+      params:
+        release: "telemetry-rel"
+        namespace: "lab-04-pkg"
+        min_revision: 2
+  - id: "helm-deploy-ready"
+    description: "Deployment 'telemetry-rel-web' has 2/2 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "telemetry-rel-web"
+        namespace: "lab-04-pkg"
+        replicas: 2
+  - id: "kustomize-prod-ready"
+    description: "Kustomize deployment 'prod-radar' has 2/2 ready replicas in 'lab-04-pkg'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "prod-radar"
+        namespace: "lab-04-pkg"
+        replicas: 2
+hints:
+  - tier: 1
+    text: "Copy `/root/ch04-pkg` to your workspace (`podman cp cka-control-plane:/root/ch04-pkg ~/.cka-mission-control/workspace/`), then use `helm` and `kubectl apply -k`!"
+  - tier: 2
+    text: "`helm install telemetry-rel <chart> -n lab-04-pkg`, then `helm upgrade telemetry-rel <chart> -n lab-04-pkg --set replicaCount=2`, then `kubectl apply -k <overlay>`."
+  - tier: 3
+    text: |
+      ```bash
+      podman cp cka-control-plane:/root/ch04-pkg ~/.cka-mission-control/workspace/
+      helm install telemetry-rel ~/.cka-mission-control/workspace/ch04-pkg/nebula-chart -n lab-04-pkg
+      helm upgrade telemetry-rel ~/.cka-mission-control/workspace/ch04-pkg/nebula-chart -n lab-04-pkg --set replicaCount=2
+      kubectl apply -k ~/.cka-mission-control/workspace/ch04-pkg/kustomize/overlays/prod
+      ```
+solution_md: |
+  ### Helm & Kustomize on the CKA
+  - `helm list -A`, `helm install`, `helm upgrade --set key=val`, `helm rollback <rel> <rev>`.
+  - `kubectl kustomize <dir>` previews the rendered YAML; `kubectl apply -k <dir>` applies it!
+solution_script: |
+  rm -rf ~/.cka-mission-control/workspace/ch04-pkg
+  podman cp cka-control-plane:/root/ch04-pkg ~/.cka-mission-control/workspace/ch04-pkg
+  helm --kube-context kind-cka install telemetry-rel ~/.cka-mission-control/workspace/ch04-pkg/nebula-chart -n lab-04-pkg
+  helm --kube-context kind-cka upgrade telemetry-rel ~/.cka-mission-control/workspace/ch04-pkg/nebula-chart -n lab-04-pkg --set replicaCount=2
+  kubectl --context kind-cka apply -k ~/.cka-mission-control/workspace/ch04-pkg/kustomize/overlays/prod

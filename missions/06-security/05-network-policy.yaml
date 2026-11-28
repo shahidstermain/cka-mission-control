@@ -1,0 +1,105 @@
+id: "06-network-policy"
+chapter: 6
+chapter_title: "Security"
+order: 5
+title: "Zero-Trust NetworkPolicies (Calico Enforced)"
+cka_domain: "Services & Networking"
+difficulty: "advanced"
+par_minutes: 9
+xp: 250
+story: |
+  Our `db-vault` pod (`app=db-vault`, port 80) in `lab-06-netpol` is currently wide open to every pod!
+  Create a NetworkPolicy named `allow-api-only` in `lab-06-netpol` that restricts Ingress to `app=db-vault` pods
+  so ONLY pods with label `role=api` on TCP port `80` can reach `db-vault-svc`.
+  (Calico CNI is active in this cluster, so live probe pods will genuinely test allow & block!)
+namespace: "lab-06-netpol"
+setup:
+  namespaces: ["lab-06-netpol"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: db-vault
+        namespace: lab-06-netpol
+        labels:
+          app: db-vault
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: db-vault-svc
+        namespace: lab-06-netpol
+      spec:
+        selector:
+          app: db-vault
+        ports:
+          - port: 80
+            targetPort: 80
+objectives:
+  - id: "netpol-exists"
+    description: "NetworkPolicy 'allow-api-only' exists in 'lab-06-netpol'"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "networkpolicy"
+        name: "allow-api-only"
+        namespace: "lab-06-netpol"
+  - id: "api-allowed"
+    description: "Pod with label role=api CAN connect to http://db-vault-svc"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-06-netpol"
+        url: "http://db-vault-svc"
+        from_labels:
+          role: "api"
+        expect_success: true
+  - id: "rogue-blocked"
+    description: "Pod with label role=rogue is BLOCKED from http://db-vault-svc"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-06-netpol"
+        url: "http://db-vault-svc"
+        from_labels:
+          role: "rogue"
+        expect_success: false
+hints:
+  - tier: 1
+    text: "Use `podSelector: {matchLabels: {app: db-vault}}` and `policyTypes: [Ingress]`."
+  - tier: 2
+    text: "Under `ingress[0].from`, add `- podSelector: {matchLabels: {role: api}}` and `ports: [{protocol: TCP, port: 80}]`."
+  - tier: 3
+    text: |
+      Apply `NetworkPolicy/allow-api-only` selecting `app=db-vault` with `ingress[0].from[0].podSelector.matchLabels.role: api` on TCP 80.
+solution_md: |
+  ### NetworkPolicy Logic
+  Once ANY NetworkPolicy selects a pod for `Ingress`, all non-matching ingress traffic to that pod is implicitly denied.
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-api-only
+    namespace: lab-06-netpol
+  spec:
+    podSelector:
+      matchLabels:
+        app: db-vault
+    policyTypes: ["Ingress"]
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                role: api
+        ports:
+          - protocol: TCP
+            port: 80
+  EOF

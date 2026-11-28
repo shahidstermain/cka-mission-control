@@ -1,0 +1,89 @@
+id: "08-service-coredns"
+chapter: 8
+chapter_title: "Networking"
+order: 1
+title: "CoreDNS Outage & Service Endpoint Debugging"
+cka_domain: "Services & Networking"
+difficulty: "intermediate"
+par_minutes: 8
+xp: 210
+story: |
+  Cluster-wide DNS resolution is completely dead AND `api-backend-svc` in `lab-08-dns` has 0 endpoints!
+  1. Investigate `kube-system` — someone scaled `Deployment/coredns` down to `0` replicas! Scale `coredns` back to `2` replicas and wait for DNS pods to be Ready.
+  2. Fix `Service/api-backend-svc` in `lab-08-dns` (its selector and `targetPort` are both wrong!) so `http://api-backend-svc.lab-08-dns.svc.cluster.local` resolves via CoreDNS and returns HTTP 200!
+namespace: "lab-08-dns"
+setup:
+  namespaces: ["lab-08-dns"]
+  extra_commands:
+    - "-n kube-system scale deployment coredns --replicas=0"
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: api-backend
+        namespace: lab-08-dns
+        labels:
+          app: api-backend
+          tier: core
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: api-backend-svc
+        namespace: lab-08-dns
+      spec:
+        selector:
+          app: wrong-selector
+        ports:
+          - port: 80
+            targetPort: 8080
+objectives:
+  - id: "coredns-restored"
+    description: "CoreDNS deployment in 'kube-system' has 2/2 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "coredns"
+        namespace: "kube-system"
+        replicas: 2
+  - id: "svc-endpoints-ready"
+    description: "Service 'api-backend-svc' has 1 ready endpoint on port 80"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "api-backend-svc"
+        namespace: "lab-08-dns"
+        port: 80
+  - id: "dns-connectivity"
+    description: "FQDN http://api-backend-svc.lab-08-dns.svc.cluster.local resolves via CoreDNS and returns HTTP 200"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-08-dns"
+        url: "http://api-backend-svc.lab-08-dns.svc.cluster.local"
+        expect_success: true
+hints:
+  - tier: 1
+    text: "Check `kubectl -n kube-system get deploy coredns` AND `kubectl -n lab-08-dns describe svc api-backend-svc`."
+  - tier: 2
+    text: "Scale `coredns` to 2 in `kube-system`, then fix `api-backend-svc` selector (`app: api-backend`) and `targetPort: 80`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n kube-system scale deploy coredns --replicas=2
+      kubectl -n lab-08-dns patch svc api-backend-svc -p '{"spec":{"selector":{"app":"api-backend"},"ports":[{"port":80,"targetPort":80}]}}'
+      ```
+solution_md: |
+  ### DNS & Service Troubleshooting
+  When FQDN lookups fail (`Could not resolve host`), check `kube-system` `coredns` pods, `kube-dns` Service endpoints, and `/etc/resolv.conf` inside the client pod.
+solution_script: |
+  kubectl --context kind-cka -n kube-system scale deploy coredns --replicas=2
+  kubectl --context kind-cka -n kube-system rollout status deploy/coredns --timeout=90s
+  kubectl --context kind-cka -n lab-08-dns patch svc api-backend-svc -p '{"spec":{"selector":{"app":"api-backend"},"ports":[{"port":80,"targetPort":80}]}}'

@@ -1,0 +1,62 @@
+id: "05-etcd-restore"
+chapter: 5
+chapter_title: "Cluster Maintenance"
+order: 3
+title: "ETCD Disaster Recovery Restore (etcdutl)"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 10
+xp: 280
+story: |
+  Disaster drill on `cka-control-plane`!
+  1. Save a live ETCD snapshot to `/var/backups/etcd/drill.db` using `etcdctl snapshot save`.
+  2. Restore that snapshot into a fresh directory `/var/lib/etcd-restored` using **`etcdutl snapshot restore`** (the modern etcd 3.6+/3.7 offline restore tool!).
+namespace: "default"
+setup:
+  node_actions:
+    - node: "cka-control-plane"
+      command: "rm -rf /var/backups/etcd/drill.db /var/lib/etcd-restored"
+      cleanup_command: "rm -rf /var/backups/etcd/drill.db /var/lib/etcd-restored"
+objectives:
+  - id: "drill-snapshot-exists"
+    description: "Valid ETCD snapshot saved at /var/backups/etcd/drill.db"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "etcdutl snapshot status /var/backups/etcd/drill.db --write-out=table"
+        expected_contains: "TOTAL KEY"
+  - id: "restored-db-exists"
+    description: "Restored ETCD data directory exists at /var/lib/etcd-restored/member/snap/db"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/lib/etcd-restored/member/snap/db"
+        min_bytes: 50000
+hints:
+  - tier: 1
+    text: "SSH into `cka-control-plane` (`cka ssh cka-control-plane`). Use `etcdctl snapshot save` for live backup and `etcdutl snapshot restore` for offline restore."
+  - tier: 2
+    text: "`etcdutl snapshot restore /var/backups/etcd/drill.db --data-dir=/var/lib/etcd-restored` (no certs or endpoints needed for local restore!)."
+  - tier: 3
+    text: |
+      ```bash
+      cka ssh cka-control-plane
+      ETCDCTL_API=3 etcdctl snapshot save /var/backups/etcd/drill.db \
+        --endpoints=https://127.0.0.1:2379 \
+        --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+        --cert=/etc/kubernetes/pki/etcd/server.crt \
+        --key=/etc/kubernetes/pki/etcd/server.key
+      etcdutl snapshot restore /var/backups/etcd/drill.db --data-dir=/var/lib/etcd-restored
+      ```
+solution_md: |
+  ### Full ETCD Cutover in the Real CKA Exam
+  After `etcdutl snapshot restore <snap> --data-dir=/var/lib/etcd-restored`, to switch the live cluster to the restored data you edit `/etc/kubernetes/manifests/etcd.yaml` and change `volumes[name=etcd-data].hostPath.path` from `/var/lib/etcd` to `/var/lib/etcd-restored`.
+solution_script: |
+  podman exec cka-control-plane etcdctl snapshot save /var/backups/etcd/drill.db \
+    --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key
+  podman exec cka-control-plane etcdutl snapshot restore /var/backups/etcd/drill.db --data-dir=/var/lib/etcd-restored

@@ -1,0 +1,86 @@
+id: "02-taints-affinity"
+chapter: 2
+chapter_title: "Scheduling"
+order: 2
+title: "Taints, Tolerations & Node Affinity"
+cka_domain: "Workloads & Scheduling"
+difficulty: "intermediate"
+par_minutes: 8
+xp: 200
+story: |
+  NebulaOps's ML inference pods are getting crowded out on `cka-worker2`.
+  Taint `cka-worker2` with `workload=gpu:NoSchedule`, label it `gpu=true`, and deploy pod `ml-infer`
+  (`nginx:1.27-alpine`) in `lab-02-taints` with BOTH a matching toleration and `requiredDuringSchedulingIgnoredDuringExecution`
+  nodeAffinity so it is guaranteed to schedule onto `cka-worker2`.
+namespace: "lab-02-taints"
+objectives:
+  - id: "taint-worker2"
+    description: "Node 'cka-worker2' has taint workload=gpu:NoSchedule"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker2"
+        taint_present: "workload=gpu:NoSchedule"
+  - id: "label-worker2"
+    description: "Node 'cka-worker2' has label gpu=true"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker2"
+        label: "gpu=true"
+  - id: "ml-infer-running"
+    description: "Pod 'ml-infer' is Running on 'cka-worker2'"
+    check:
+      type: "pod_running"
+      params:
+        name: "ml-infer"
+        namespace: "lab-02-taints"
+        node: "cka-worker2"
+  - id: "ml-infer-affinity"
+    description: "Pod 'ml-infer' configures requiredDuringSchedulingIgnoredDuringExecution nodeAffinity"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "ml-infer"
+        namespace: "lab-02-taints"
+        path: "spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key"
+        expected: "gpu"
+hints:
+  - tier: 1
+    text: "Taints repel other pods; Tolerations allow scheduling; NodeAffinity attracts `ml-infer` specifically to `cka-worker2`."
+  - tier: 2
+    text: "`kubectl taint nodes cka-worker2 workload=gpu:NoSchedule` and `kubectl label node cka-worker2 gpu=true`."
+  - tier: 3
+    text: |
+      Apply `ml-infer` in `lab-02-taints` with `tolerations` (`key: workload, value: gpu, effect: NoSchedule`) and `nodeAffinity` (`key: gpu, operator: In, values: ["true"]`).
+solution_md: |
+  ### Taints + Affinity Combo
+  Only combining **Taints + Tolerations** (repel non-GPU pods) with **NodeAffinity** (attract GPU pods) achieves dedicated node isolation.
+solution_script: |
+  kubectl --context kind-cka taint nodes cka-worker2 workload=gpu:NoSchedule --overwrite
+  kubectl --context kind-cka label node cka-worker2 gpu=true --overwrite
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: ml-infer
+    namespace: lab-02-taints
+  spec:
+    tolerations:
+      - key: workload
+        operator: Equal
+        value: gpu
+        effect: NoSchedule
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: gpu
+                  operator: In
+                  values: ["true"]
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF

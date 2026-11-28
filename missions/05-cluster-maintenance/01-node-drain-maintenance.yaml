@@ -1,0 +1,69 @@
+id: "05-node-drain-maintenance"
+chapter: 5
+chapter_title: "Cluster Maintenance"
+order: 1
+title: "Graceful Node Maintenance (Drain & Cordon)"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "intermediate"
+par_minutes: 6
+xp: 180
+story: |
+  `cka-worker` needs a kernel security patch. Safely cordon and drain `cka-worker`
+  (ignoring DaemonSets and deleting emptyDir data) so deployment `web-ha` (2 replicas) in `lab-05-drain`
+  evacuates cleanly onto `cka-worker2`. Leave `cka-worker` cordoned for verification
+  (Mission Control's baseline engine automatically uncordons all nodes before your next mission!).
+namespace: "lab-05-drain"
+setup:
+  namespaces: ["lab-05-drain"]
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: web-ha
+        namespace: lab-05-drain
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: web-ha
+        template:
+          metadata:
+            labels:
+              app: web-ha
+          spec:
+            nodeSelector: {}
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+objectives:
+  - id: "worker-cordoned"
+    description: "Node 'cka-worker' is marked unschedulable (cordoned)"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker"
+        unschedulable: true
+  - id: "web-ha-healthy"
+    description: "Deployment 'web-ha' has 2/2 ready replicas evacuated to 'cka-worker2'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "web-ha"
+        namespace: "lab-05-drain"
+        replicas: 2
+hints:
+  - tier: 1
+    text: "Use `kubectl drain cka-worker` with flags for DaemonSets and emptyDir data."
+  - tier: 2
+    text: "`kubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data`"
+  - tier: 3
+    text: |
+      ```bash
+      kubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data
+      ```
+solution_md: |
+  ### Drain Flags
+  `kubectl drain <node> --ignore-daemonsets --delete-emptydir-data` is required almost every time in the CKA exam because CNI pods run as DaemonSets.
+solution_script: |
+  kubectl --context kind-cka drain cka-worker --ignore-daemonsets --delete-emptydir-data --timeout=90s

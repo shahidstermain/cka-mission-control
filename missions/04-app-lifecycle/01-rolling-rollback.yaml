@@ -1,0 +1,73 @@
+id: "04-rolling-rollback"
+chapter: 4
+chapter_title: "Application Lifecycle Management"
+order: 1
+title: "Zero-Downtime Rolling Update & Emergency Rollback"
+cka_domain: "Workloads & Scheduling"
+difficulty: "intermediate"
+par_minutes: 6
+xp: 170
+story: |
+  Deployment `orbit-web` in `lab-04-rollout` is currently at Revision 1 (`nginx:1.25-alpine`, 3 replicas).
+  1. Perform a rolling update to `nginx:1.27-alpine` and wait for rollout completion (Revision 2).
+  2. Simulate a broken release by updating the image to `nginx:1.999-broken` (Revision 3).
+  3. Roll back immediately using `kubectl rollout undo` so `orbit-web` lands on Revision 4 running `nginx:1.27-alpine` with 3/3 ready replicas!
+namespace: "lab-04-rollout"
+setup:
+  namespaces: ["lab-04-rollout"]
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: orbit-web
+        namespace: lab-04-rollout
+      spec:
+        replicas: 3
+        selector:
+          matchLabels:
+            app: orbit-web
+        template:
+          metadata:
+            labels:
+              app: orbit-web
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.25-alpine
+objectives:
+  - id: "orbit-web-healthy-and-rolled-back"
+    description: "Deployment 'orbit-web' is at revision >= 4 with 3/3 ready replicas on 'nginx:1.27-alpine'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "orbit-web"
+        namespace: "lab-04-rollout"
+        replicas: 3
+        image: "nginx:1.27-alpine"
+        min_revision: 4
+hints:
+  - tier: 1
+    text: "You must actually execute all steps (upgrade -> wait -> break -> undo) so `deployment.kubernetes.io/revision` reaches 4!"
+  - tier: 2
+    text: "`kubectl -n lab-04-rollout rollout history deploy/orbit-web` shows revisions; `rollout undo` creates a new revision restoring the previous template."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-04-rollout set image deploy/orbit-web nginx=nginx:1.27-alpine
+      kubectl -n lab-04-rollout rollout status deploy/orbit-web
+      kubectl -n lab-04-rollout set image deploy/orbit-web nginx=nginx:1.999-broken
+      kubectl -n lab-04-rollout rollout undo deploy/orbit-web
+      kubectl -n lab-04-rollout rollout status deploy/orbit-web
+      ```
+solution_md: |
+  ### How Rollout Revisions Work
+  When you `rollout undo` from rev 3 back to rev 2's template, Kubernetes increments `deployment.kubernetes.io/revision` to **4** (recycling the old ReplicaSet!).
+solution_script: |
+  kubectl --context kind-cka -n lab-04-rollout rollout status deploy/orbit-web --timeout=90s
+  kubectl --context kind-cka -n lab-04-rollout set image deploy/orbit-web nginx=nginx:1.27-alpine
+  kubectl --context kind-cka -n lab-04-rollout rollout status deploy/orbit-web --timeout=90s
+  kubectl --context kind-cka -n lab-04-rollout set image deploy/orbit-web nginx=nginx:1.999-broken
+  sleep 2
+  kubectl --context kind-cka -n lab-04-rollout rollout undo deploy/orbit-web
+  kubectl --context kind-cka -n lab-04-rollout rollout status deploy/orbit-web --timeout=90s

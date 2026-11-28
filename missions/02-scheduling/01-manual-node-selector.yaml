@@ -1,0 +1,112 @@
+id: "02-manual-node-selector"
+chapter: 2
+chapter_title: "Scheduling"
+order: 1
+title: "Manual Scheduling (nodeName) & Node Selectors"
+cka_domain: "Workloads & Scheduling"
+difficulty: "beginner"
+par_minutes: 7
+xp: 160
+story: |
+  Practice BOTH manual scheduling (bypassing `kube-scheduler` completely) and label-based scheduling:
+  1. Pod `manual-probe` in `lab-02-selector` is stuck `Pending` because it specifies `schedulerName: nonexistent-scheduler`. Manually bind/replace it so `spec.nodeName` is set directly to `cka-worker2` (note: manual `nodeName` even bypasses a missing scheduler!).
+  2. Label `cka-worker` with `disk=nvme` and create pod `ingest-fast` (`nginx:1.27-alpine`) in `lab-02-selector` using `spec.nodeSelector.disk: nvme`.
+namespace: "lab-02-selector"
+setup:
+  namespaces: ["lab-02-selector"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: manual-probe
+        namespace: lab-02-selector
+      spec:
+        schedulerName: nonexistent-scheduler
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+objectives:
+  - id: "manual-probe-running"
+    description: "Pod 'manual-probe' is Running directly on 'cka-worker2' via spec.nodeName"
+    check:
+      type: "pod_running"
+      params:
+        name: "manual-probe"
+        namespace: "lab-02-selector"
+        node: "cka-worker2"
+  - id: "manual-probe-keep-sched"
+    description: "Pod 'manual-probe' still has schedulerName 'nonexistent-scheduler' (proving manual nodeName bypass)"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "manual-probe"
+        namespace: "lab-02-selector"
+        path: "spec.schedulerName"
+        expected: "nonexistent-scheduler"
+  - id: "label-worker"
+    description: "Node 'cka-worker' has label disk=nvme"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker"
+        label: "disk=nvme"
+  - id: "pod-scheduled"
+    description: "Pod 'ingest-fast' is Running on 'cka-worker' via nodeSelector"
+    check:
+      type: "pod_running"
+      params:
+        name: "ingest-fast"
+        namespace: "lab-02-selector"
+        node: "cka-worker"
+  - id: "pod-uses-selector"
+    description: "Pod 'ingest-fast' has spec.nodeSelector.disk == 'nvme'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "ingest-fast"
+        namespace: "lab-02-selector"
+        path: "spec.nodeSelector.disk"
+        expected: "nvme"
+hints:
+  - tier: 1
+    text: "Export `manual-probe` (`kubectl -n lab-02-selector get pod manual-probe -o yaml > m.yaml`), add `nodeName: cka-worker2` under `spec:`, and `kubectl replace --force -f m.yaml`."
+  - tier: 2
+    text: "For `ingest-fast`, run `kubectl label node cka-worker disk=nvme` and add `nodeSelector: {disk: nvme}` under `spec:`."
+  - tier: 3
+    text: |
+      Replace `manual-probe` keeping `schedulerName: nonexistent-scheduler` + adding `nodeName: cka-worker2`.
+      Label `cka-worker` with `disk=nvme` and apply `ingest-fast` with `nodeSelector: {disk: nvme}`.
+solution_md: |
+  ### Manual Scheduling vs `nodeSelector`
+  Setting `spec.nodeName` bypasses the scheduler completely (kubelet on that node starts the pod directly — even ignoring taints and missing schedulers!). `nodeSelector` goes through `kube-scheduler`.
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka replace --force -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: manual-probe
+    namespace: lab-02-selector
+  spec:
+    schedulerName: nonexistent-scheduler
+    nodeName: cka-worker2
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF
+  kubectl --context kind-cka label node cka-worker disk=nvme --overwrite
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: ingest-fast
+    namespace: lab-02-selector
+  spec:
+    nodeSelector:
+      disk: nvme
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF

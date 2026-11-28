@@ -1,0 +1,59 @@
+id: 09-worker-kubelet-recovery
+chapter: 9
+chapter_title: Troubleshooting
+order: 5
+title: Worker Node Kubelet Recovery
+cka_domain: Troubleshooting
+difficulty: advanced
+par_minutes: 8
+xp: 260
+story: Node `cka-worker2` has stopped reporting healthy because its kubelet was stopped during an incident.
+  Diagnose the worker with node status and system logs, restore kubelet service, and confirm both the
+  node and the `recovery-api` Deployment are Ready.
+namespace: lab-09-kubelet
+setup:
+  namespaces:
+  - lab-09-kubelet
+  node_actions:
+  - node: cka-worker2
+    command: systemctl stop kubelet
+    cleanup_command: systemctl restart kubelet
+  manifests:
+  - "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: recovery-api\n  namespace: lab-09-kubelet\n\
+    spec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: recovery-api\n  template:\n    metadata:\n\
+    \      labels:\n        app: recovery-api\n    spec:\n      nodeSelector:\n        kubernetes.io/hostname:\
+    \ cka-worker2\n      containers:\n        - name: nginx\n          image: nginx:1.27-alpine"
+objectives:
+- id: worker2-ready
+  description: Node cka-worker2 is Ready
+  check:
+    type: node_state
+    params:
+      node: cka-worker2
+      require_ready: true
+- id: recovery-deployment
+  description: Deployment recovery-api has 2/2 Ready replicas
+  check:
+    type: deployment_state
+    params:
+      name: recovery-api
+      namespace: lab-09-kubelet
+      replicas: 2
+hints:
+- tier: 1
+  text: Compare node conditions and events with the kubelet service state on cka-worker2.
+- tier: 2
+  text: Use `cka ssh cka-worker2`, then inspect `systemctl status kubelet` and `journalctl -u kubelet`.
+- tier: 3
+  text: Run `systemctl restart kubelet` on cka-worker2, then wait for `kubectl get node cka-worker2` to
+    show Ready and the deployment to recover.
+solution_md: '### Worker Kubelet Recovery
+
+  A worker kubelet manages local containers and reports node status to the control plane. Check its unit
+  and journal before restarting it, then verify node readiness and workload recovery.'
+solution_script: 'podman exec cka-worker2 systemctl restart kubelet
+
+  kubectl --context kind-cka wait --for=condition=Ready node/cka-worker2 --timeout=120s
+
+  kubectl --context kind-cka -n lab-09-kubelet rollout status deployment/recovery-api --timeout=120s'
+selftest_timeout: 240

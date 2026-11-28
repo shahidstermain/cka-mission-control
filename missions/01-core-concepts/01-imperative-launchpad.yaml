@@ -1,0 +1,71 @@
+id: "01-imperative-launchpad"
+chapter: 1
+chapter_title: "Core Concepts"
+order: 1
+title: "Imperative Launchpad"
+cka_domain: "Workloads & Scheduling"
+difficulty: "beginner"
+par_minutes: 5
+xp: 120
+story: |
+  Welcome to NebulaOps! Your telemetry gateway is down and the launch window opens in 5 minutes.
+  Remember: your default namespace stays `default` (just like the real CKA exam), so always pass `-n lab-01-imperative`!
+  Use fast imperative `kubectl` commands to deploy pod `beacon`, deployment `telemetry-api` (3 replicas), and ClusterIP service `telemetry-svc`.
+namespace: "lab-01-imperative"
+objectives:
+  - id: "beacon-pod"
+    description: "Pod 'beacon' is Running in 'lab-01-imperative' using image 'nginx:1.27-alpine'"
+    check:
+      type: "pod_running"
+      params:
+        name: "beacon"
+        namespace: "lab-01-imperative"
+        image: "nginx:1.27-alpine"
+  - id: "beacon-label"
+    description: "Pod 'beacon' has label tier=edge"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "beacon"
+        namespace: "lab-01-imperative"
+        path: "metadata.labels.tier"
+        expected: "edge"
+  - id: "telemetry-deploy"
+    description: "Deployment 'telemetry-api' has 3/3 ready replicas running 'nginx:1.27-alpine'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "telemetry-api"
+        namespace: "lab-01-imperative"
+        replicas: 3
+        image: "nginx:1.27-alpine"
+  - id: "telemetry-svc"
+    description: "Service 'telemetry-svc' (ClusterIP, port 80) has 3 ready endpoints"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "telemetry-svc"
+        namespace: "lab-01-imperative"
+        service_type: "ClusterIP"
+        port: 80
+        min_endpoints: 3
+hints:
+  - tier: 1
+    text: "Use `kubectl -n lab-01-imperative run`, `create deployment`, and `expose` — zero YAML files needed."
+  - tier: 2
+    text: "Pattern: `kubectl -n lab-01-imperative run beacon --image=nginx:1.27-alpine --labels=tier=edge` and `kubectl -n lab-01-imperative expose deploy telemetry-api --name=telemetry-svc --port=80`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-01-imperative run beacon --image=nginx:1.27-alpine --labels=tier=edge
+      kubectl -n lab-01-imperative create deployment telemetry-api --image=nginx:1.27-alpine --replicas=3
+      kubectl -n lab-01-imperative expose deployment telemetry-api --name=telemetry-svc --port=80 --target-port=80
+      ```
+solution_md: |
+  ### CKA Speed Technique
+  Always include `-n <namespace>` explicitly, and use imperative generators (`run`, `create deploy`, `expose`) to finish 4-part workload questions in under 60 seconds.
+solution_script: |
+  kubectl --context kind-cka -n lab-01-imperative run beacon --image=nginx:1.27-alpine --labels=tier=edge
+  kubectl --context kind-cka -n lab-01-imperative create deployment telemetry-api --image=nginx:1.27-alpine --replicas=3
+  kubectl --context kind-cka -n lab-01-imperative expose deployment telemetry-api --name=telemetry-svc --port=80 --target-port=80

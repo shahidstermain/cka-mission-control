@@ -1,0 +1,105 @@
+id: "09-broken-app-trio"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 1
+title: "Broken App Trio (CrashLoop, ImagePull, Selector)"
+cka_domain: "Troubleshooting"
+difficulty: "intermediate"
+par_minutes: 9
+xp: 240
+story: |
+  Three critical workloads in `lab-09-app` are failing in production:
+  1. Pod `crasher`: `CrashLoopBackOff` due to a typo in its command (`slp 3600` instead of `sleep 3600`).
+  2. Deployment `bad-image`: `ImagePullBackOff` because it references `nginx:1.27-nonexistent` instead of `nginx:1.27-alpine`.
+  3. Service `web-broken-svc`: 0 endpoints because its selector says `app: web-old` instead of `app: bad-image`.
+  Fix all three!
+namespace: "lab-09-app"
+setup:
+  namespaces: ["lab-09-app"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: crasher
+        namespace: lab-09-app
+      spec:
+        containers:
+          - name: busy
+            image: busybox:1.36
+            command: ["sh", "-c", "slp 3600"]
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: bad-image
+        namespace: lab-09-app
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: bad-image
+        template:
+          metadata:
+            labels:
+              app: bad-image
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-nonexistent
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: web-broken-svc
+        namespace: lab-09-app
+      spec:
+        selector:
+          app: web-old
+        ports:
+          - port: 80
+            targetPort: 80
+objectives:
+  - id: "crasher-fixed"
+    description: "Pod 'crasher' is Running and Ready"
+    check:
+      type: "pod_running"
+      params:
+        name: "crasher"
+        namespace: "lab-09-app"
+  - id: "deploy-fixed"
+    description: "Deployment 'bad-image' has 2/2 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "bad-image"
+        namespace: "lab-09-app"
+        replicas: 2
+        image: "nginx:1.27-alpine"
+  - id: "svc-fixed"
+    description: "Service 'web-broken-svc' has 2 ready endpoints"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "web-broken-svc"
+        namespace: "lab-09-app"
+        port: 80
+hints:
+  - tier: 1
+    text: "Pod `command` is immutable — export `crasher` YAML (`kubectl get pod crasher -o yaml > c.yaml`), fix it, and `kubectl replace --force -f c.yaml`."
+  - tier: 2
+    text: "Use `kubectl set image deploy/bad-image nginx=nginx:1.27-alpine` and `kubectl patch svc web-broken-svc -p '{\"spec\":{\"selector\":{\"app\":\"bad-image\"}}}'`."
+  - tier: 3
+    text: |
+      Fix `crasher` via `replace --force`, `kubectl set image deploy/bad-image nginx=nginx:1.27-alpine`, and update `web-broken-svc` selector to `app: bad-image`.
+solution_md: |
+  ### App Troubleshooting Playbook
+  - `CrashLoopBackOff` → `kubectl logs <pod> --previous`
+  - `ImagePullBackOff` → `kubectl describe pod <pod>` (Events)
+  - `0 endpoints` → `kubectl get svc -o wide` vs `kubectl get pods --show-labels`
+solution_script: |
+  kubectl --context kind-cka -n lab-09-app delete pod crasher --ignore-not-found
+  kubectl --context kind-cka -n lab-09-app run crasher --image=busybox:1.36 --restart=Never --command -- sh -c 'sleep 3600'
+  kubectl --context kind-cka -n lab-09-app set image deployment/bad-image nginx=nginx:1.27-alpine
+  kubectl --context kind-cka -n lab-09-app patch service web-broken-svc -p '{"spec":{"selector":{"app":"bad-image"}}}'
+  kubectl --context kind-cka -n lab-09-app rollout status deployment/bad-image --timeout=120s

@@ -1,0 +1,93 @@
+id: "06-tls-csr"
+chapter: 6
+chapter_title: "Security"
+order: 2
+title: "TLS Client Key, CSR Submission & Approval"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 10
+xp: 250
+story: |
+  In the real CKA exam, the CSR is NOT pre-created for you: YOU generate the key, build the CSR and submit the `CertificateSigningRequest`!
+  Work in `$CKA_WS` (`~/.cka-mission-control/workspace`):
+  1. Generate a private key `jane.key` and a CSR `~/.cka-mission-control/workspace/jane.csr` for user `CN=jane, O=nebula` (`openssl genrsa` + `openssl req -new -key ... -subj "/CN=jane/O=nebula"`).
+  2. Base64-encode the CSR (no newlines!) and create `CertificateSigningRequest` named `jane-csr` (`signerName: kubernetes.io/kube-apiserver-client`, `usages: ["client auth"]`).
+  3. Approve `jane-csr` (`kubectl certificate approve jane-csr`) and extract the signed certificate to `~/.cka-mission-control/workspace/jane.crt`.
+  4. Bind user `jane` to list `pods` in `lab-06-csr`.
+namespace: "lab-06-csr"
+cluster_resources:
+  - kind: "csr"
+    name: "jane-csr"
+setup:
+  namespaces: ["lab-06-csr"]
+  cleanup_workspace: ["jane.key", "jane.csr", "jane.crt"]
+objectives:
+  - id: "csr-approved"
+    description: "CertificateSigningRequest 'jane-csr' exists and is Approved"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "csr"
+        name: "jane-csr"
+        path: "status.conditions[0].type"
+        expected: "Approved"
+  - id: "signed-cert-extracted"
+    description: "Decoded client certificate saved to ~/.cka-mission-control/workspace/jane.crt"
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/jane.crt"
+        contains_all: ["BEGIN CERTIFICATE"]
+  - id: "jane-can-list-pods"
+    description: "User 'jane' CAN list pods in 'lab-06-csr'"
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "list"
+        resource: "pods"
+        namespace: "lab-06-csr"
+        as_user: "jane"
+        expected: "yes"
+hints:
+  - tier: 1
+    text: "Generate key + CSR with `openssl genrsa` / `openssl req -new`, base64-encode with `base64 | tr -d '\\n'`, and check `kubectl explain csr.spec`!"
+  - tier: 2
+    text: "After `kubectl certificate approve jane-csr`, extract the cert via `kubectl get csr jane-csr -o jsonpath='{.status.certificate}' | base64 -d > ~/.cka-mission-control/workspace/jane.crt`."
+  - tier: 3
+    text: |
+      ```bash
+      WS=~/.cka-mission-control/workspace
+      openssl genrsa -out "$WS/jane.key" 2048
+      openssl req -new -key "$WS/jane.key" -out "$WS/jane.csr" -subj "/CN=jane/O=nebula"
+      B64=$(base64 < "$WS/jane.csr" | tr -d '\n')
+      # Apply CSR jane-csr with request: $B64, signerName: kubernetes.io/kube-apiserver-client, usages: [client auth]
+      kubectl certificate approve jane-csr
+      kubectl get csr jane-csr -o jsonpath='{.status.certificate}' | base64 -d > "$WS/jane.crt"
+      kubectl -n lab-06-csr create role jane-pods --verb=get,list --resource=pods
+      kubectl -n lab-06-csr create rolebinding jane-bind --role=jane-pods --user=jane
+      ```
+solution_md: |
+  ### End-to-End CSR Mastery
+  Remember `tr -d '\n'` (or `base64 -w 0` on Linux) when encoding `.csr` into `spec.request`, and `base64 -d` when extracting `.status.certificate`!
+solution_script: |
+  WS=~/.cka-mission-control/workspace
+  rm -f "$WS/jane.key" "$WS/jane.csr" "$WS/jane.crt"
+  openssl genrsa -out "$WS/jane.key" 2048 2>/dev/null
+  openssl req -new -key "$WS/jane.key" -out "$WS/jane.csr" -subj "/CN=jane/O=nebula" 2>/dev/null
+  B64=$(base64 < "$WS/jane.csr" | tr -d '\n')
+  cat <<EOF | kubectl --context kind-cka apply -f -
+  apiVersion: certificates.k8s.io/v1
+  kind: CertificateSigningRequest
+  metadata:
+    name: jane-csr
+  spec:
+    request: ${B64}
+    signerName: kubernetes.io/kube-apiserver-client
+    usages:
+      - client auth
+  EOF
+  kubectl --context kind-cka certificate approve jane-csr
+  sleep 2
+  kubectl --context kind-cka get csr jane-csr -o jsonpath='{.status.certificate}' | base64 -d > "$WS/jane.crt"
+  kubectl --context kind-cka -n lab-06-csr create role jane-pods --verb=get,list --resource=pods
+  kubectl --context kind-cka -n lab-06-csr create rolebinding jane-bind --role=jane-pods --user=jane

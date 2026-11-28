@@ -1,0 +1,97 @@
+id: "07-static-pv-pvc"
+chapter: 7
+chapter_title: "Storage"
+order: 1
+title: "Static PersistentVolumes & PVC Binding"
+cka_domain: "Storage"
+difficulty: "intermediate"
+par_minutes: 7
+xp: 180
+story: |
+  Create cluster-scoped PersistentVolume `archive-pv` (`1Gi`, `ReadWriteOnce`, `hostPath: /tmp/cka-archive`, `storageClassName: manual`),
+  a matching PersistentVolumeClaim `archive-pvc` (`500Mi`, `ReadWriteOnce`, `storageClassName: manual`) in `lab-07-pv`,
+  and mount it into pod `archive-writer` (`nginx:1.27-alpine`) at `/usr/share/nginx/html`.
+namespace: "lab-07-pv"
+cluster_resources:
+  - kind: "pv"
+    name: "archive-pv"
+objectives:
+  - id: "pv-exists"
+    description: "PersistentVolume 'archive-pv' exists with 1Gi capacity"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pv"
+        name: "archive-pv"
+        path: "spec.capacity.storage"
+        expected: "1Gi"
+  - id: "pvc-bound"
+    description: "PersistentVolumeClaim 'archive-pvc' is Bound to 'archive-pv' in 'lab-07-pv'"
+    check:
+      type: "pvc_bound"
+      params:
+        name: "archive-pvc"
+        namespace: "lab-07-pv"
+        storage_class: "manual"
+        volume_name: "archive-pv"
+  - id: "pod-running"
+    description: "Pod 'archive-writer' is Running and mounting 'archive-pvc'"
+    check:
+      type: "pod_running"
+      params:
+        name: "archive-writer"
+        namespace: "lab-07-pv"
+hints:
+  - tier: 1
+    text: "PV and PVC must share `storageClassName: manual` and `accessModes: [ReadWriteOnce]`."
+  - tier: 2
+    text: "Mount the PVC via `volumes: [{name: data, persistentVolumeClaim: {claimName: archive-pvc}}]`."
+  - tier: 3
+    text: |
+      Apply `PV/archive-pv`, `PVC/archive-pvc` in `lab-07-pv`, and `Pod/archive-writer` mounting `archive-pvc` at `/usr/share/nginx/html`.
+solution_md: |
+  ### PV Reclaim Lifecycle
+  When a PVC is deleted on a `Retain` PV, the PV enters `Released` state and cannot bind a new PVC unless `spec.claimRef` is cleared or the PV is recreated.
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    name: archive-pv
+  spec:
+    capacity:
+      storage: 1Gi
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: manual
+    hostPath:
+      path: /tmp/cka-archive
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: archive-pvc
+    namespace: lab-07-pv
+  spec:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: manual
+    resources:
+      requests:
+        storage: 500Mi
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: archive-writer
+    namespace: lab-07-pv
+  spec:
+    volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: archive-pvc
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+        volumeMounts:
+          - name: data
+            mountPath: /usr/share/nginx/html
+  EOF

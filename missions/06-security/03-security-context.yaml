@@ -1,0 +1,83 @@
+id: "06-security-context"
+chapter: 6
+chapter_title: "Security"
+order: 3
+title: "Pod & Container SecurityContexts"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "intermediate"
+par_minutes: 6
+xp: 180
+story: |
+  Security compliance flagged workloads running as `root`. Deploy pod `hardened-runner`
+  (`busybox:1.36`, command `sleep 3600`) in `lab-06-sec` with pod-level `runAsUser: 1000`,
+  `runAsNonRoot: true`, and container-level `allowPrivilegeEscalation: false` + `capabilities.drop: ["ALL"]`.
+namespace: "lab-06-sec"
+objectives:
+  - id: "hardened-running"
+    description: "Pod 'hardened-runner' is Running and Ready in 'lab-06-sec'"
+    check:
+      type: "pod_running"
+      params:
+        name: "hardened-runner"
+        namespace: "lab-06-sec"
+  - id: "run-as-user"
+    description: "Pod 'hardened-runner' sets spec.securityContext.runAsUser == 1000"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "hardened-runner"
+        namespace: "lab-06-sec"
+        path: "spec.securityContext.runAsUser"
+        expected: 1000
+  - id: "no-priv-esc"
+    description: "Container[0] sets securityContext.allowPrivilegeEscalation == false"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "hardened-runner"
+        namespace: "lab-06-sec"
+        path: "spec.containers[0].securityContext.allowPrivilegeEscalation"
+        expected: false
+  - id: "drop-caps"
+    description: "Container[0] drops ALL Linux capabilities"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "hardened-runner"
+        namespace: "lab-06-sec"
+        path: "spec.containers[0].securityContext.capabilities.drop[0]"
+        expected: "ALL"
+hints:
+  - tier: 1
+    text: "`runAsUser`/`runAsNonRoot` go under `spec.securityContext`; `allowPrivilegeEscalation` and `capabilities` go under `spec.containers[0].securityContext`."
+  - tier: 2
+    text: "Use `kubectl explain pod.spec.containers.securityContext.capabilities` if you forget the exact field name."
+  - tier: 3
+    text: |
+      Apply `hardened-runner` with pod `securityContext: {runAsUser: 1000, runAsNonRoot: true}` and container `securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}`.
+solution_md: |
+  ### SecurityContext Field Scope
+  Pod-level: `runAsUser`, `runAsGroup`, `fsGroup`, `seccompProfile`. Container-level only: `capabilities`, `allowPrivilegeEscalation`, `privileged`, `readOnlyRootFilesystem`.
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: hardened-runner
+    namespace: lab-06-sec
+  spec:
+    securityContext:
+      runAsUser: 1000
+      runAsNonRoot: true
+    containers:
+      - name: runner
+        image: busybox:1.36
+        command: ["sleep", "3600"]
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+  EOF

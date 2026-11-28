@@ -1,0 +1,96 @@
+id: "02-quotas-limits-priority"
+chapter: 2
+chapter_title: "Scheduling"
+order: 5
+title: "ResourceQuotas, LimitRanges & PriorityClasses"
+cka_domain: "Workloads & Scheduling"
+difficulty: "intermediate"
+par_minutes: 9
+xp: 210
+story: |
+  Multi-tenant governance is live on the CKA exam! In namespace `lab-02-quota`:
+  1. Create a cluster-scoped `PriorityClass` named `critical-telemetry` with `value: 100000` (`globalDefault: false`).
+  2. Create a `LimitRange` named `default-mem` in `lab-02-quota` setting container `default: {cpu: 100m, memory: 128Mi}` and `defaultRequest: {cpu: 50m, memory: 64Mi}`.
+  3. Create a `ResourceQuota` named `team-quota` in `lab-02-quota` with `pods=5`, `requests.cpu=500m`, `limits.memory=1Gi`.
+  4. Deploy pod `vip-collector` (`nginx:1.27-alpine`) in `lab-02-quota` using `priorityClassName: critical-telemetry` (relying on the `LimitRange` to inject default requests/limits so the `ResourceQuota` admits it!).
+namespace: "lab-02-quota"
+cluster_resources:
+  - kind: "priorityclass"
+    name: "critical-telemetry"
+objectives:
+  - id: "pc-exists"
+    description: "PriorityClass 'critical-telemetry' has value 100000"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "priorityclass"
+        name: "critical-telemetry"
+        path: "value"
+        expected: 100000
+  - id: "quota-exists"
+    description: "ResourceQuota 'team-quota' enforces hard pods=5 in 'lab-02-quota'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "resourcequota"
+        name: "team-quota"
+        namespace: "lab-02-quota"
+        path: "spec.hard.pods"
+        expected: "5"
+  - id: "limitrange-exists"
+    description: "LimitRange 'default-mem' exists in 'lab-02-quota'"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "limitrange"
+        name: "default-mem"
+        namespace: "lab-02-quota"
+  - id: "vip-pod-running"
+    description: "Pod 'vip-collector' is Running with priorityClassName 'critical-telemetry'"
+    check:
+      type: "pod_running"
+      params:
+        name: "vip-collector"
+        namespace: "lab-02-quota"
+        priority_class: "critical-telemetry"
+hints:
+  - tier: 1
+    text: "Create the `LimitRange` BEFORE the Pod! When a `ResourceQuota` enforces CPU/memory, pods without explicit resources are rejected unless a `LimitRange` injects defaults."
+  - tier: 2
+    text: "Imperative shortcuts: `kubectl create priorityclass critical-telemetry --value=100000` and `kubectl -n lab-02-quota create quota team-quota --hard=pods=5,requests.cpu=500m,limits.memory=1Gi`."
+  - tier: 3
+    text: |
+      Create `PriorityClass`, `LimitRange/default-mem` (`type: Container`), `ResourceQuota/team-quota`, then `Pod/vip-collector` with `priorityClassName: critical-telemetry`.
+solution_md: |
+  ### Quota + LimitRange Interaction
+  If a namespace has a CPU/Memory `ResourceQuota`, every pod MUST have requests/limits — either explicitly in `spec.containers[].resources` or automatically injected by a `LimitRange`.
+solution_script: |
+  kubectl --context kind-cka create priorityclass critical-telemetry --value=100000
+  kubectl --context kind-cka -n lab-02-quota create quota team-quota --hard=pods=5,requests.cpu=500m,limits.memory=1Gi
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: LimitRange
+  metadata:
+    name: default-mem
+    namespace: lab-02-quota
+  spec:
+    limits:
+      - type: Container
+        default:
+          cpu: 100m
+          memory: 128Mi
+        defaultRequest:
+          cpu: 50m
+          memory: 64Mi
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: vip-collector
+    namespace: lab-02-quota
+  spec:
+    priorityClassName: critical-telemetry
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF

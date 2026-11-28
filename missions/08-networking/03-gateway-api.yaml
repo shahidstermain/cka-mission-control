@@ -1,0 +1,122 @@
+id: "08-gateway-api"
+chapter: 8
+chapter_title: "Networking"
+order: 3
+title: "Gateway API (GatewayClass, Gateway & HTTPRoute)"
+cka_domain: "Services & Networking"
+difficulty: "advanced"
+par_minutes: 9
+xp: 240
+story: |
+  The current CKA blueprint tests the **Kubernetes Gateway API** (`gateway.networking.k8s.io/v1`).
+  Create:
+  1. Cluster-scoped `GatewayClass` named `nebula-gw-class` (`controllerName: example.com/gateway-controller`).
+  2. `Gateway` named `nebula-gateway` in `lab-08-gw` referencing `nebula-gw-class` with listener `http` (`protocol: HTTP`, `port: 80`).
+  3. `HTTPRoute` named `telemetry-route` in `lab-08-gw` attaching to `parentRefs: [{name: nebula-gateway}]` and routing path `/v1` (`PathPrefix`) to `backendRefs: [{name: telemetry-svc, port: 80}]`.
+grading_note: "Gateway API standard CRDs are installed and validate full OpenAPI schemas; no data-plane Gateway controller is running, so grading validates the GatewayClass, Gateway, and HTTPRoute specs."
+namespace: "lab-08-gw"
+cluster_resources:
+  - kind: "gatewayclass"
+    name: "nebula-gw-class"
+setup:
+  namespaces: ["lab-08-gw"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: telemetry-svc
+        namespace: lab-08-gw
+      spec:
+        selector:
+          app: telemetry
+        ports:
+          - port: 80
+            targetPort: 80
+objectives:
+  - id: "gwclass-exists"
+    description: "GatewayClass 'nebula-gw-class' exists"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "gatewayclass"
+        name: "nebula-gw-class"
+  - id: "gw-exists"
+    description: "Gateway 'nebula-gateway' uses gatewayClassName 'nebula-gw-class'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "gateway"
+        name: "nebula-gateway"
+        namespace: "lab-08-gw"
+        path: "spec.gatewayClassName"
+        expected: "nebula-gw-class"
+  - id: "httproute-parent"
+    description: "HTTPRoute 'telemetry-route' attaches to parentRef 'nebula-gateway'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "httproute"
+        name: "telemetry-route"
+        namespace: "lab-08-gw"
+        path: "spec.parentRefs[0].name"
+        expected: "nebula-gateway"
+  - id: "httproute-backend"
+    description: "HTTPRoute 'telemetry-route' routes /v1 to backendRef 'telemetry-svc'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "httproute"
+        name: "telemetry-route"
+        namespace: "lab-08-gw"
+        path: "spec.rules[0].backendRefs[0].name"
+        expected: "telemetry-svc"
+hints:
+  - tier: 1
+    text: "Use `kubectl explain gateway.spec` and `kubectl explain httproute.spec.rules` right in your terminal!"
+  - tier: 2
+    text: "`apiVersion: gateway.networking.k8s.io/v1` is used for `GatewayClass`, `Gateway`, and `HTTPRoute`."
+  - tier: 3
+    text: |
+      Apply `GatewayClass/nebula-gw-class`, `Gateway/nebula-gateway` (`listeners: [{name: http, protocol: HTTP, port: 80}]`), and `HTTPRoute/telemetry-route`.
+solution_md: |
+  ### Gateway API vs Ingress
+  In the exam, `kubectl explain httproute.spec.rules.matches` and `kubectl explain httproute.spec.rules.backendRefs` give you every field name on the spot!
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: GatewayClass
+  metadata:
+    name: nebula-gw-class
+  spec:
+    controllerName: example.com/gateway-controller
+  ---
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: Gateway
+  metadata:
+    name: nebula-gateway
+    namespace: lab-08-gw
+  spec:
+    gatewayClassName: nebula-gw-class
+    listeners:
+      - name: http
+        protocol: HTTP
+        port: 80
+  ---
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: HTTPRoute
+  metadata:
+    name: telemetry-route
+    namespace: lab-08-gw
+  spec:
+    parentRefs:
+      - name: nebula-gateway
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /v1
+        backendRefs:
+          - name: telemetry-svc
+            port: 80
+  EOF

@@ -1,0 +1,57 @@
+id: "03-log-forensics"
+chapter: 3
+chapter_title: "Logging & Monitoring"
+order: 2
+title: "Multi-Container Log Forensics"
+cka_domain: "Troubleshooting"
+difficulty: "beginner"
+par_minutes: 5
+xp: 150
+story: |
+  Pod `telemetry-shipper` in `lab-03-logs` runs two containers (`app` and `sidecar`).
+  Inspect the logs of container `app`, extract the exact `ERROR_CODE` value, and store it
+  in ConfigMap `forensics` (`error_code=<value>`) in `lab-03-logs`.
+namespace: "lab-03-logs"
+setup:
+  namespaces: ["lab-03-logs"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: telemetry-shipper
+        namespace: lab-03-logs
+      spec:
+        containers:
+          - name: app
+            image: busybox:1.36
+            command: ["sh", "-c", "echo 'INFO startup ok'; echo 'FATAL ERROR_CODE=E-904 uplink failed'; sleep 3600"]
+          - name: sidecar
+            image: busybox:1.36
+            command: ["sh", "-c", "echo 'sidecar heartbeat'; sleep 3600"]
+objectives:
+  - id: "forensics-cm"
+    description: "ConfigMap 'forensics' in 'lab-03-logs' has data.error_code == 'E-904'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "forensics"
+        namespace: "lab-03-logs"
+        path: "data.error_code"
+        expected: "E-904"
+hints:
+  - tier: 1
+    text: "Pass `-c app` to `kubectl logs` when a pod has more than one container."
+  - tier: 2
+    text: "`kubectl -n lab-03-logs logs telemetry-shipper -c app`"
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-03-logs create cm forensics --from-literal=error_code=E-904
+      ```
+solution_md: |
+  ### Multi-Container Logs
+  Use `kubectl logs <pod> -c <container>` (and `--previous` if the container crashed and restarted).
+solution_script: |
+  kubectl --context kind-cka -n lab-03-logs create cm forensics --from-literal=error_code=E-904
