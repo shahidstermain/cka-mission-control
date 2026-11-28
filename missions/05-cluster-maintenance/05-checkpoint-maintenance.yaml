@@ -1,0 +1,115 @@
+id: "05-checkpoint-maintenance"
+chapter: 5
+chapter_title: "Cluster Maintenance"
+order: 5
+title: "Chapter 5 Checkpoint: Cluster Maintenance Exam"
+learn: "docs/learn/05-cluster-maintenance.md"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "exam"
+par_minutes: 12
+xp: 280
+exam_mode: true
+pass_percentage: 80
+story: |
+  CHAPTER 5 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 12-minute clock!
+  Complete all three cluster maintenance tasks:
+  1. Safely cordon and drain `cka-worker` (ignoring DaemonSets and deleting emptyDir data) so Deployment `maint-web` (2 replicas) in `ckpt-05` runs cleanly on `cka-worker2`. Leave `cka-worker` cordoned for verification.
+  2. SSH into `cka-control-plane` (`cka ssh cka-control-plane`), inspect `/etc/kubernetes/manifests/etcd.yaml` for TLS certs, and save a live ETCD snapshot to `/var/backups/etcd/ckpt05-snap.db` (verified with `etcdutl snapshot status`).
+  3. On `cka-control-plane`, save the output of `kubeadm certs check-expiration` to `/var/backups/etcd/ckpt05-certs.txt`.
+namespace: "ckpt-05"
+setup:
+  namespaces: ["ckpt-05"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: "rm -f /var/backups/etcd/ckpt05-snap.db /var/backups/etcd/ckpt05-certs.txt"
+      cleanup_command: "rm -f /var/backups/etcd/ckpt05-snap.db /var/backups/etcd/ckpt05-certs.txt"
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: maint-web
+        namespace: ckpt-05
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: maint-web
+        template:
+          metadata:
+            labels:
+              app: maint-web
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+objectives:
+  - id: "ckpt05-worker-cordoned"
+    description: "Node 'cka-worker' is marked unschedulable (cordoned)"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker"
+        unschedulable: true
+  - id: "ckpt05-maint-web"
+    description: "Deployment 'maint-web' has 2/2 ready replicas in 'ckpt-05'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "maint-web"
+        namespace: "ckpt-05"
+        replicas: 2
+  - id: "ckpt05-etcd-file"
+    description: "ETCD snapshot exists at /var/backups/etcd/ckpt05-snap.db (>100KB)"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/ckpt05-snap.db"
+        min_bytes: 100000
+  - id: "ckpt05-etcd-valid"
+    description: "'etcdutl snapshot status' confirms /var/backups/etcd/ckpt05-snap.db is valid"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "etcdutl snapshot status /var/backups/etcd/ckpt05-snap.db --write-out=table"
+        expected_contains: "TOTAL KEY"
+  - id: "ckpt05-certs-file"
+    description: "File /var/backups/etcd/ckpt05-certs.txt contains kubeadm certificate expiration output"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/backups/etcd/ckpt05-certs.txt"
+        contains: "apiserver"
+hints:
+  - tier: 1
+    text: "Use `kubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data`, then `cka ssh cka-control-plane` for `etcdctl snapshot save` and `kubeadm certs check-expiration`."
+  - tier: 2
+    text: "Check `--endpoints=https://127.0.0.1:2379`, `--cacert`, `--cert`, `--key` in `/etc/kubernetes/manifests/etcd.yaml`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl drain cka-worker --ignore-daemonsets --delete-emptydir-data
+      cka ssh cka-control-plane
+      ETCDCTL_API=3 etcdctl snapshot save /var/backups/etcd/ckpt05-snap.db \
+        --endpoints=https://127.0.0.1:2379 \
+        --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+        --cert=/etc/kubernetes/pki/etcd/server.crt \
+        --key=/etc/kubernetes/pki/etcd/server.key
+      kubeadm certs check-expiration > /var/backups/etcd/ckpt05-certs.txt
+      ```
+solution_md: |
+  ### Chapter 5 Checkpoint Debrief
+  `drain` safely evacuates nodes while ignoring DaemonSets, `etcdctl snapshot save` captures cluster state from the control-plane node using etcd PKI files, and `kubeadm certs check-expiration` audits certificate lifetimes.
+solution_script: |
+  kubectl --context kind-cka drain cka-worker --ignore-daemonsets --delete-emptydir-data --timeout=90s
+  podman exec cka-control-plane sh -c '
+    ETCDCTL_API=3 etcdctl snapshot save /var/backups/etcd/ckpt05-snap.db \
+      --endpoints=https://127.0.0.1:2379 \
+      --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+      --cert=/etc/kubernetes/pki/etcd/server.crt \
+      --key=/etc/kubernetes/pki/etcd/server.key
+    kubeadm certs check-expiration > /var/backups/etcd/ckpt05-certs.txt
+  '

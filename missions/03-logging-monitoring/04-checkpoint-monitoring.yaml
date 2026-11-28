@@ -1,0 +1,161 @@
+id: "03-checkpoint-monitoring"
+chapter: 3
+chapter_title: "Logging & Monitoring"
+order: 4
+title: "Chapter 3 Checkpoint: Logging & Monitoring Exam"
+learn: "docs/learn/03-logging-monitoring.md"
+cka_domain: "Troubleshooting"
+difficulty: "exam"
+par_minutes: 10
+xp: 230
+exam_mode: true
+pass_percentage: 75
+story: |
+  CHAPTER 3 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 10-minute clock!
+  Complete all three observability & autoscaling tasks in namespace `ckpt-03`:
+  1. Pod `broken-logger` runs containers `worker` and `helper`. Inspect logs of `worker`, extract the `ALERT_TOKEN` value, and store it in ConfigMap `ckpt03-logs` (`alert_token=<value>`).
+  2. Two deployments (`idle-svc` and `cpu-spinner`) are running. After Metrics Server finishes scraping (~15s), use `kubectl -n ckpt-03 top pods --sort-by=cpu` to identify the CPU hog and scale ONLY `cpu-spinner` to `0` replicas (keep `idle-svc` at 1).
+  3. Deployment `scale-web` is missing CPU requests. Set container `nginx` CPU request to `50m` (`requests.cpu: 50m`) and create HorizontalPodAutoscaler `scale-web-hpa` targeting `scale-web` with `minReplicas: 2`, `maxReplicas: 5`, and target CPU utilization `50%`.
+namespace: "ckpt-03"
+setup:
+  namespaces: ["ckpt-03"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: broken-logger
+        namespace: ckpt-03
+      spec:
+        containers:
+          - name: worker
+            image: busybox:1.36
+            command: ["sh", "-c", "echo 'BOOT complete'; echo 'ALERT_TOKEN=CKA-309'; sleep 3600"]
+          - name: helper
+            image: busybox:1.36
+            command: ["sh", "-c", "echo 'helper healthy'; sleep 3600"]
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: idle-svc
+        namespace: ckpt-03
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: idle-svc
+        template:
+          metadata:
+            labels:
+              app: idle-svc
+          spec:
+            containers:
+              - name: idle
+                image: busybox:1.36
+                command: ["sleep", "3600"]
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: cpu-spinner
+        namespace: ckpt-03
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: cpu-spinner
+        template:
+          metadata:
+            labels:
+              app: cpu-spinner
+          spec:
+            containers:
+              - name: burner
+                image: busybox:1.36
+                command: ["sh", "-c", "while true; do :; done"]
+                resources:
+                  requests:
+                    cpu: 50m
+                  limits:
+                    cpu: 150m
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: scale-web
+        namespace: ckpt-03
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: scale-web
+        template:
+          metadata:
+            labels:
+              app: scale-web
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.27-alpine
+objectives:
+  - id: "ckpt03-logs-cm"
+    description: "ConfigMap 'ckpt03-logs' in 'ckpt-03' has data.alert_token == 'CKA-309'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "ckpt03-logs"
+        namespace: "ckpt-03"
+        path: "data.alert_token"
+        expected: "CKA-309"
+  - id: "ckpt03-hog-scaled-down"
+    description: "Deployment 'cpu-spinner' is scaled to 0 replicas"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "deployment"
+        name: "cpu-spinner"
+        namespace: "ckpt-03"
+        path: "spec.replicas"
+        expected: 0
+  - id: "ckpt03-idle-up"
+    description: "Healthy deployment 'idle-svc' remains at 1/1 ready replica"
+    check:
+      type: "deployment_state"
+      params:
+        name: "idle-svc"
+        namespace: "ckpt-03"
+        replicas: 1
+  - id: "ckpt03-hpa"
+    description: "HPA 'scale-web-hpa' targets 'scale-web' (min=2, max=5, cpu=50%)"
+    check:
+      type: "hpa_state"
+      params:
+        name: "scale-web-hpa"
+        namespace: "ckpt-03"
+        target_name: "scale-web"
+        min_replicas: 2
+        max_replicas: 5
+        cpu_utilization: 50
+hints:
+  - tier: 1
+    text: "Use `kubectl -n ckpt-03 logs broken-logger -c worker`, `top pods --sort-by=cpu`, `set resources`, and `autoscale`."
+  - tier: 2
+    text: "Remember `kubectl -n ckpt-03 set resources deploy/scale-web -c=nginx --requests=cpu=50m` before `kubectl -n ckpt-03 autoscale`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n ckpt-03 create cm ckpt03-logs --from-literal=alert_token=CKA-309
+      kubectl -n ckpt-03 scale deploy cpu-spinner --replicas=0
+      kubectl -n ckpt-03 set resources deploy/scale-web -c=nginx --requests=cpu=50m
+      kubectl -n ckpt-03 autoscale deploy scale-web --name=scale-web-hpa --cpu-percent=50 --min=2 --max=5
+      ```
+solution_md: |
+  ### Chapter 3 Checkpoint Debrief
+  `logs -c <container>` isolates multi-container output, `top pods --sort-by=cpu` identifies CPU hogs via Metrics Server, and CPU-based `autoscale` depends on container `requests.cpu`.
+solution_script: |
+  kubectl --context kind-cka -n ckpt-03 create cm ckpt03-logs --from-literal=alert_token=CKA-309
+  kubectl --context kind-cka -n ckpt-03 scale deploy cpu-spinner --replicas=0
+  kubectl --context kind-cka -n ckpt-03 set resources deploy/scale-web -c=nginx --requests=cpu=50m
+  kubectl --context kind-cka -n ckpt-03 autoscale deploy scale-web --name=scale-web-hpa --cpu-percent=50 --min=2 --max=5

@@ -1,0 +1,141 @@
+id: "04-checkpoint-lifecycle"
+chapter: 4
+chapter_title: "Application Lifecycle Management"
+order: 5
+title: "Chapter 4 Checkpoint: App Lifecycle Exam"
+learn: "docs/learn/04-app-lifecycle.md"
+cka_domain: "Workloads & Scheduling"
+difficulty: "exam"
+par_minutes: 12
+xp: 260
+exam_mode: true
+pass_percentage: 80
+story: |
+  CHAPTER 4 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 12-minute clock!
+  Complete all four lifecycle tasks in namespace `ckpt-04`:
+  1. Deployment `release-app` starts at Revision 1 (`nginx:1.25-alpine`, 2 replicas). Roll out `nginx:1.27-alpine` (Revision 2), apply a broken image `nginx:1.999-bad` (Revision 3), and immediately run `kubectl rollout undo` so `release-app` lands at Revision >= 4 running `nginx:1.27-alpine` with 2/2 ready replicas.
+  2. Create ConfigMap `ckpt04-env` (`APP_ENV=staging`) and Secret `ckpt04-secret` (`DB_PASS=s3cr3t`).
+  3. Create Pod `env-runner` (`busybox:1.36`, command `["sh", "-c", "sleep 3600"]`) injecting both `ckpt04-env` and `ckpt04-secret` via `envFrom`.
+  4. Create Pod `sidecar-pod` (`nginx:1.27-alpine`) with a native sidecar container named `tailer` in `spec.initContainers` (`busybox:1.36`, `restartPolicy: Always`, command `["sh", "-c", "sleep 3600"]`).
+namespace: "ckpt-04"
+setup:
+  namespaces: ["ckpt-04"]
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: release-app
+        namespace: ckpt-04
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: release-app
+        template:
+          metadata:
+            labels:
+              app: release-app
+          spec:
+            containers:
+              - name: nginx
+                image: nginx:1.25-alpine
+objectives:
+  - id: "ckpt04-rollback"
+    description: "Deployment 'release-app' is at revision >= 4 with 2/2 ready replicas on 'nginx:1.27-alpine'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "release-app"
+        namespace: "ckpt-04"
+        replicas: 2
+        image: "nginx:1.27-alpine"
+        min_revision: 4
+  - id: "ckpt04-cm"
+    description: "ConfigMap 'ckpt04-env' has APP_ENV=staging"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "ckpt04-env"
+        namespace: "ckpt-04"
+        path: "data.APP_ENV"
+        expected: "staging"
+  - id: "ckpt04-secret"
+    description: "Secret 'ckpt04-secret' exists in 'ckpt-04'"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "secret"
+        name: "ckpt04-secret"
+        namespace: "ckpt-04"
+  - id: "ckpt04-env-runner"
+    description: "Pod 'env-runner' is Running and injects 'ckpt04-env' via envFrom"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "env-runner"
+        namespace: "ckpt-04"
+        path: "spec.containers[0].envFrom[0].configMapRef.name"
+        expected: "ckpt04-env"
+  - id: "ckpt04-sidecar"
+    description: "Pod 'sidecar-pod' is Running with native sidecar (initContainer restartPolicy: Always)"
+    check:
+      type: "pod_running"
+      params:
+        name: "sidecar-pod"
+        namespace: "ckpt-04"
+        native_sidecar: true
+hints:
+  - tier: 1
+    text: "Use `set image` + `rollout status` + `set image` (bad) + `rollout undo`, imperative `create cm/secret`, and `initContainers` with `restartPolicy: Always`."
+  - tier: 2
+    text: "Wait for Revision 2 (`rollout status`) before pushing the broken image, or the rollout history won't preserve Revision 2 cleanly."
+  - tier: 3
+    text: |
+      Update `release-app` -> `nginx:1.27-alpine` -> wait -> `nginx:1.999-bad` -> `rollout undo`; create `ckpt04-env` + `ckpt04-secret` + `env-runner` (`envFrom`) + `sidecar-pod` (`initContainers` with `restartPolicy: Always`).
+solution_md: |
+  ### Chapter 4 Checkpoint Debrief
+  Every `rollout undo` increments the revision counter while restoring the previous ReplicaSet template. Native sidecars live in `spec.initContainers` with `restartPolicy: Always`.
+solution_script: |
+  kubectl --context kind-cka -n ckpt-04 set image deploy/release-app nginx=nginx:1.27-alpine
+  kubectl --context kind-cka -n ckpt-04 rollout status deploy/release-app --timeout=120s
+  kubectl --context kind-cka -n ckpt-04 set image deploy/release-app nginx=nginx:1.999-bad
+  kubectl --context kind-cka -n ckpt-04 rollout undo deploy/release-app
+  kubectl --context kind-cka -n ckpt-04 rollout status deploy/release-app --timeout=120s
+  kubectl --context kind-cka -n ckpt-04 create cm ckpt04-env --from-literal=APP_ENV=staging
+  kubectl --context kind-cka -n ckpt-04 create secret generic ckpt04-secret --from-literal=DB_PASS=s3cr3t
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: env-runner
+    namespace: ckpt-04
+  spec:
+    containers:
+      - name: runner
+        image: busybox:1.36
+        command: ["sh", "-c", "sleep 3600"]
+        envFrom:
+          - configMapRef:
+              name: ckpt04-env
+          - secretRef:
+              name: ckpt04-secret
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: sidecar-pod
+    namespace: ckpt-04
+  spec:
+    initContainers:
+      - name: tailer
+        image: busybox:1.36
+        restartPolicy: Always
+        command: ["sh", "-c", "sleep 3600"]
+    containers:
+      - name: nginx
+        image: nginx:1.27-alpine
+  EOF
+  kubectl --context kind-cka -n ckpt-04 wait --for=condition=Ready pod/env-runner pod/sidecar-pod --timeout=90s

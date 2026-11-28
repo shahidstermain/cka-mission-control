@@ -1,0 +1,95 @@
+id: "01-checkpoint-core"
+chapter: 1
+chapter_title: "Core Concepts"
+order: 5
+title: "Chapter 1 Checkpoint: Core Concepts Exam"
+learn: "docs/learn/01-core-concepts.md"
+cka_domain: "Workloads & Scheduling"
+difficulty: "exam"
+par_minutes: 10
+xp: 220
+exam_mode: true
+pass_percentage: 80
+story: |
+  CHAPTER 1 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 10-minute clock!
+  Complete all tasks in namespace `ckpt-01` (remember: your default namespace remains `default`):
+  1. Create Pod `edge-probe` using `nginx:1.27-alpine` with label `role=probe`.
+  2. Create Deployment `core-gateway` (`nginx:1.27-alpine`, 3 replicas) and expose it via ClusterIP Service `core-gateway-svc` on port 80.
+  3. Write all cluster node names sorted by name (`--sort-by=.metadata.name`) using `-o jsonpath='{.items[*].metadata.name}'` into `~/.cka-mission-control/workspace/ckpt01-nodes.txt`.
+namespace: "ckpt-01"
+setup:
+  namespaces: ["ckpt-01"]
+  cleanup_workspace: ["ckpt01-nodes.txt"]
+workspace_files: ["ckpt01-nodes.txt"]
+objectives:
+  - id: "ckpt01-pod"
+    description: "Pod 'edge-probe' is Running in 'ckpt-01' with nginx:1.27-alpine"
+    check:
+      type: "pod_running"
+      params:
+        name: "edge-probe"
+        namespace: "ckpt-01"
+        image: "nginx:1.27-alpine"
+  - id: "ckpt01-pod-label"
+    description: "Pod 'edge-probe' has label role=probe"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "pod"
+        name: "edge-probe"
+        namespace: "ckpt-01"
+        path: "metadata.labels.role"
+        expected: "probe"
+  - id: "ckpt01-deploy"
+    description: "Deployment 'core-gateway' has 3/3 ready replicas on nginx:1.27-alpine"
+    check:
+      type: "deployment_state"
+      params:
+        name: "core-gateway"
+        namespace: "ckpt-01"
+        replicas: 3
+        image: "nginx:1.27-alpine"
+  - id: "ckpt01-svc"
+    description: "Service 'core-gateway-svc' (ClusterIP, port 80) has 3 ready endpoints"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "core-gateway-svc"
+        namespace: "ckpt-01"
+        service_type: "ClusterIP"
+        port: 80
+        min_endpoints: 3
+  - id: "ckpt01-nodes-file"
+    description: "File ~/.cka-mission-control/workspace/ckpt01-nodes.txt matches exact name-sorted node jsonpath output"
+    check:
+      type: "host_file"
+      params:
+        path: "~/.cka-mission-control/workspace/ckpt01-nodes.txt"
+        equals_kubectl_output:
+          - "get"
+          - "nodes"
+          - "--sort-by=.metadata.name"
+          - "-o"
+          - "jsonpath={.items[*].metadata.name}"
+hints:
+  - tier: 1
+    text: "Use imperative `kubectl -n ckpt-01 run`, `create deployment`, and `expose`, then `-o jsonpath` redirected to `~/.cka-mission-control/workspace/ckpt01-nodes.txt`."
+  - tier: 2
+    text: "Pass `--labels=role=probe` on `kubectl run`, `--replicas=3` on `create deployment`, and `get nodes --sort-by=.metadata.name -o jsonpath='{.items[*].metadata.name}'`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n ckpt-01 run edge-probe --image=nginx:1.27-alpine --labels=role=probe
+      kubectl -n ckpt-01 create deployment core-gateway --image=nginx:1.27-alpine --replicas=3
+      kubectl -n ckpt-01 expose deployment core-gateway --name=core-gateway-svc --port=80 --target-port=80
+      kubectl get nodes --sort-by=.metadata.name -o jsonpath='{.items[*].metadata.name}' > ~/.cka-mission-control/workspace/ckpt01-nodes.txt
+      ```
+solution_md: |
+  ### Chapter 1 Checkpoint Debrief
+  Imperative commands (`run`, `create deployment`, `expose`) plus `--sort-by` JSONPath queries complete core-concepts exam tasks in under 90 seconds with zero YAML typos.
+solution_script: |
+  kubectl --context kind-cka -n ckpt-01 run edge-probe --image=nginx:1.27-alpine --labels=role=probe
+  kubectl --context kind-cka -n ckpt-01 create deployment core-gateway --image=nginx:1.27-alpine --replicas=3
+  kubectl --context kind-cka -n ckpt-01 expose deployment core-gateway --name=core-gateway-svc --port=80 --target-port=80
+  kubectl --context kind-cka get nodes --sort-by=.metadata.name -o jsonpath='{.items[*].metadata.name}' > ~/.cka-mission-control/workspace/ckpt01-nodes.txt
+  kubectl --context kind-cka -n ckpt-01 rollout status deployment/core-gateway --timeout=120s

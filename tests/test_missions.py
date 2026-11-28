@@ -1,6 +1,6 @@
 import re
 from pathlib import Path
-from cka_labs.loader import load_missions
+from cka_labs.loader import PROJECT_ROOT, get_primer_for_chapter, load_missions, resolve_learn_path
 from cka_labs.verifier import CHECK_REGISTRY
 
 
@@ -76,3 +76,72 @@ def test_exam_missions_are_self_contained():
                     assert val.lower() in story or val.lower() in (o.description or "").lower(), (
                         f"{m.id}: {key} '{val}' ({o.id}) is checked but never stated to the learner"
                     )
+
+
+def test_loader_accepts_optional_learn_field(tmp_path: Path):
+    base = """
+id: "{mid}"
+chapter: 1
+chapter_title: "Core Concepts"
+order: {order}
+title: "Sample {mid}"
+{learn_line}cka_domain: "Workloads & Scheduling"
+story: "Test story"
+namespace: "default"
+objectives:
+  - id: "o1"
+    description: "Pod ok"
+    check:
+      type: "pod_running"
+      params: {{name: "p", namespace: "default"}}
+hints:
+  - {{tier: 1, text: "h1"}}
+  - {{tier: 2, text: "h2"}}
+  - {{tier: 3, text: "h3"}}
+solution_md: "sol"
+solution_script: "true"
+"""
+    (tmp_path / "01-with-learn.yaml").write_text(
+        base.format(mid="with-learn", order=1, learn_line='learn: "docs/learn/01-core-concepts.md"\n'),
+        encoding="utf-8",
+    )
+    (tmp_path / "02-without-learn.yaml").write_text(
+        base.format(mid="without-learn", order=2, learn_line=""),
+        encoding="utf-8",
+    )
+    loaded = load_missions(tmp_path)
+    assert [m.id for m in loaded] == ["with-learn", "without-learn"]
+    assert loaded[0].learn == "docs/learn/01-core-concepts.md"
+    assert loaded[1].learn is None
+
+
+def test_every_mission_learn_primer_exists_and_every_chapter_has_a_primer():
+    missions = load_missions()
+    chapters = sorted({m.chapter for m in missions})
+    assert chapters == list(range(1, 12))
+
+    for ch in chapters:
+        primer = get_primer_for_chapter(ch)
+        assert primer is not None, f"Chapter {ch} is missing a primer under docs/learn/"
+        rel_path, content = primer
+        assert rel_path.startswith("docs/learn/")
+        assert "You're ready when you can..." in content, f"{rel_path} missing readiness checklist"
+        assert "```mermaid" in content, f"{rel_path} missing Mermaid diagram"
+
+    for m in missions:
+        assert m.learn, f"{m.id} is missing a 'learn:' primer link"
+        resolved = resolve_learn_path(m.learn, PROJECT_ROOT)
+        assert resolved is not None and resolved.is_file(), f"{m.id} references missing primer '{m.learn}'"
+        expected_primer = get_primer_for_chapter(m.chapter)
+        assert expected_primer is not None and m.learn == expected_primer[0], (
+            f"{m.id}: learn '{m.learn}' does not match chapter primer '{expected_primer}'"
+        )
+
+
+def test_chapters_1_to_9_end_with_an_exam_checkpoint():
+    missions = load_missions()
+    for ch in range(1, 10):
+        ch_missions = [m for m in missions if m.chapter == ch]
+        assert any(m.exam_mode for m in ch_missions), f"Chapter {ch} has no exam_mode checkpoint mission"
+        assert ch_missions[-1].exam_mode, f"Chapter {ch}'s final mission should be its exam checkpoint"
+

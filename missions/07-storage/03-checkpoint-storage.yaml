@@ -1,0 +1,140 @@
+id: "07-checkpoint-storage"
+chapter: 7
+chapter_title: "Storage"
+order: 3
+title: "Chapter 7 Checkpoint: Storage Exam"
+learn: "docs/learn/07-storage.md"
+cka_domain: "Storage"
+difficulty: "exam"
+par_minutes: 10
+xp: 250
+exam_mode: true
+pass_percentage: 75
+story: |
+  CHAPTER 7 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 10-minute clock!
+  Complete both static and dynamic storage tasks (use namespace `ckpt-07` for namespaced objects):
+  1. Create cluster-scoped PersistentVolume `ckpt07-pv` (`300Mi`, `ReadWriteOnce`, `storageClassName: ckpt07-manual`, `hostPath: /tmp/ckpt07-pv`) and PersistentVolumeClaim `ckpt07-static-pvc` (`200Mi`, `ReadWriteOnce`, `storageClassName: ckpt07-manual`) in `ckpt-07` so it binds to `ckpt07-pv`.
+  2. Create cluster-scoped StorageClass `ckpt07-sc` (`provisioner: rancher.io/local-path`, `reclaimPolicy: Retain`, `volumeBindingMode: WaitForFirstConsumer`) and PVC `ckpt07-dyn-pvc` (`128Mi`, `ReadWriteOnce`, `storageClassName: ckpt07-sc`) in `ckpt-07`.
+  3. Deploy Pod `ckpt07-pod` (`busybox:1.36`, command `["sleep", "3600"]`) in `ckpt-07` mounting `ckpt07-static-pvc` at `/static` and `ckpt07-dyn-pvc` at `/dynamic` so both PVCs are `Bound`.
+namespace: "ckpt-07"
+cluster_resources:
+  - kind: "pv"
+    name: "ckpt07-pv"
+  - kind: "storageclass"
+    name: "ckpt07-sc"
+objectives:
+  - id: "ckpt07-static-bound"
+    description: "PVC 'ckpt07-static-pvc' is Bound to 'ckpt07-pv' in 'ckpt-07'"
+    check:
+      type: "pvc_bound"
+      params:
+        name: "ckpt07-static-pvc"
+        namespace: "ckpt-07"
+        storage_class: "ckpt07-manual"
+        volume_name: "ckpt07-pv"
+  - id: "ckpt07-sc-retain"
+    description: "StorageClass 'ckpt07-sc' exists with reclaimPolicy == 'Retain'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "storageclass"
+        name: "ckpt07-sc"
+        path: "reclaimPolicy"
+        expected: "Retain"
+  - id: "ckpt07-dyn-bound"
+    description: "PVC 'ckpt07-dyn-pvc' is dynamically Bound using storageClassName 'ckpt07-sc'"
+    check:
+      type: "pvc_bound"
+      params:
+        name: "ckpt07-dyn-pvc"
+        namespace: "ckpt-07"
+        storage_class: "ckpt07-sc"
+  - id: "ckpt07-pod-running"
+    description: "Pod 'ckpt07-pod' is Running and Ready in 'ckpt-07'"
+    check:
+      type: "pod_running"
+      params:
+        name: "ckpt07-pod"
+        namespace: "ckpt-07"
+        image: "busybox:1.36"
+hints:
+  - tier: 1
+    text: "Match `storageClassName` and `accessModes` for static binding, and mount `ckpt07-dyn-pvc` in `ckpt07-pod` to trigger `WaitForFirstConsumer` binding."
+  - tier: 2
+    text: "Inspect `kubectl get sc standard -o yaml` if you need the exact `StorageClass` structure."
+  - tier: 3
+    text: |
+      Apply `PV/ckpt07-pv`, `PVC/ckpt07-static-pvc`, `StorageClass/ckpt07-sc`, `PVC/ckpt07-dyn-pvc`, and `Pod/ckpt07-pod` mounting both PVCs.
+solution_md: |
+  ### Chapter 7 Checkpoint Debrief
+  Static PVs bind as soon as class, accessMode, and capacity match. `WaitForFirstConsumer` StorageClasses hold the PVC in `Pending` until a Pod schedules and mounts it.
+solution_script: |
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    name: ckpt07-pv
+  spec:
+    capacity:
+      storage: 300Mi
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: ckpt07-manual
+    hostPath:
+      path: /tmp/ckpt07-pv
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: ckpt07-static-pvc
+    namespace: ckpt-07
+  spec:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: ckpt07-manual
+    resources:
+      requests:
+        storage: 200Mi
+  ---
+  apiVersion: storage.k8s.io/v1
+  kind: StorageClass
+  metadata:
+    name: ckpt07-sc
+  provisioner: rancher.io/local-path
+  reclaimPolicy: Retain
+  volumeBindingMode: WaitForFirstConsumer
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: ckpt07-dyn-pvc
+    namespace: ckpt-07
+  spec:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: ckpt07-sc
+    resources:
+      requests:
+        storage: 128Mi
+  ---
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: ckpt07-pod
+    namespace: ckpt-07
+  spec:
+    volumes:
+      - name: static-vol
+        persistentVolumeClaim:
+          claimName: ckpt07-static-pvc
+      - name: dyn-vol
+        persistentVolumeClaim:
+          claimName: ckpt07-dyn-pvc
+    containers:
+      - name: busy
+        image: busybox:1.36
+        command: ["sleep", "3600"]
+        volumeMounts:
+          - name: static-vol
+            mountPath: /static
+          - name: dyn-vol
+            mountPath: /dynamic
+  EOF
+  kubectl --context kind-cka -n ckpt-07 wait --for=condition=Ready pod/ckpt07-pod --timeout=90s

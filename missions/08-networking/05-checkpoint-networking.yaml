@@ -1,0 +1,138 @@
+id: "08-checkpoint-networking"
+chapter: 8
+chapter_title: "Networking"
+order: 5
+title: "Chapter 8 Checkpoint: Networking Exam"
+learn: "docs/learn/08-networking.md"
+cka_domain: "Services & Networking"
+difficulty: "exam"
+par_minutes: 12
+xp: 280
+exam_mode: true
+pass_percentage: 75
+story: |
+  CHAPTER 8 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 12-minute clock!
+  Complete both networking tasks in namespace `ckpt-08` (unless cluster-scoped):
+  1. Service `ckpt08-svc` in `ckpt-08` has a broken selector and wrong `targetPort`. Repair `ckpt08-svc` so it selects Pod `ckpt08-api` (`app=ckpt08-api`, containerPort 80) on port 80 -> targetPort 80 and `http://ckpt08-svc.ckpt-08.svc.cluster.local` returns HTTP 200.
+  2. Create cluster-scoped GatewayClass `ckpt08-gw-class` (`controllerName: example.com/ckpt08-controller`), Gateway `ckpt08-gw` in `ckpt-08` referencing `ckpt08-gw-class` (listener `http`, `protocol: HTTP`, `port: 80`), and HTTPRoute `ckpt08-route` in `ckpt-08` attaching to `parentRefs: [{name: ckpt08-gw}]` and routing `/api` (`PathPrefix`) to `backendRefs: [{name: ckpt08-svc, port: 80}]`.
+grading_note: "Gateway API CRDs are installed without an external Gateway controller pod, so Gateway/HTTPRoute checks grade the API objects while Service/DNS connectivity is tested live."
+namespace: "ckpt-08"
+cluster_resources:
+  - kind: "gatewayclass"
+    name: "ckpt08-gw-class"
+setup:
+  namespaces: ["ckpt-08"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: ckpt08-api
+        namespace: ckpt-08
+        labels:
+          app: ckpt08-api
+      spec:
+        containers:
+          - name: nginx
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ckpt08-svc
+        namespace: ckpt-08
+      spec:
+        selector:
+          app: wrong-app
+        ports:
+          - port: 80
+            targetPort: 9090
+objectives:
+  - id: "ckpt08-svc-endpoints"
+    description: "Service 'ckpt08-svc' in 'ckpt-08' has ready endpoints on port 80"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "ckpt08-svc"
+        namespace: "ckpt-08"
+        port: 80
+  - id: "ckpt08-dns-live"
+    description: "FQDN http://ckpt08-svc.ckpt-08.svc.cluster.local responds via CoreDNS"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "ckpt-08"
+        url: "http://ckpt08-svc.ckpt-08.svc.cluster.local"
+        expect_success: true
+  - id: "ckpt08-gateway"
+    description: "Gateway 'ckpt08-gw' uses gatewayClassName 'ckpt08-gw-class'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "gateway"
+        name: "ckpt08-gw"
+        namespace: "ckpt-08"
+        path: "spec.gatewayClassName"
+        expected: "ckpt08-gw-class"
+  - id: "ckpt08-httproute"
+    description: "HTTPRoute 'ckpt08-route' routes /api to backendRef 'ckpt08-svc'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "httproute"
+        name: "ckpt08-route"
+        namespace: "ckpt-08"
+        path: "spec.rules[0].backendRefs[0].name"
+        expected: "ckpt08-svc"
+hints:
+  - tier: 1
+    text: "Patch `ckpt08-svc` selector (`app: ckpt08-api`) and `targetPort: 80`, then define `GatewayClass`, `Gateway`, and `HTTPRoute`."
+  - tier: 2
+    text: "Use `kubectl explain httproute.spec.rules` if you forget Gateway API `parentRefs` or `backendRefs` keys."
+  - tier: 3
+    text: |
+      Patch `ckpt08-svc` to `{selector: {app: ckpt08-api}, ports: [{port: 80, targetPort: 80}]}` and apply `GatewayClass/ckpt08-gw-class`, `Gateway/ckpt08-gw`, and `HTTPRoute/ckpt08-route`.
+solution_md: |
+  ### Chapter 8 Checkpoint Debrief
+  A Service only builds Endpoints when `spec.selector` matches Ready Pod labels and `targetPort` matches the listening container port. Gateway API splits infrastructure (`GatewayClass`/`Gateway`) from app routing (`HTTPRoute`).
+solution_script: |
+  kubectl --context kind-cka -n ckpt-08 patch svc ckpt08-svc -p '{"spec":{"selector":{"app":"ckpt08-api"},"ports":[{"port":80,"targetPort":80}]}}'
+  cat <<'EOF' | kubectl --context kind-cka apply -f -
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: GatewayClass
+  metadata:
+    name: ckpt08-gw-class
+  spec:
+    controllerName: example.com/ckpt08-controller
+  ---
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: Gateway
+  metadata:
+    name: ckpt08-gw
+    namespace: ckpt-08
+  spec:
+    gatewayClassName: ckpt08-gw-class
+    listeners:
+      - name: http
+        protocol: HTTP
+        port: 80
+  ---
+  apiVersion: gateway.networking.k8s.io/v1
+  kind: HTTPRoute
+  metadata:
+    name: ckpt08-route
+    namespace: ckpt-08
+  spec:
+    parentRefs:
+      - name: ckpt08-gw
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /api
+        backendRefs:
+          - name: ckpt08-svc
+            port: 80
+  EOF

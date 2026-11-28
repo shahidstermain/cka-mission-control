@@ -1,0 +1,175 @@
+id: "09-checkpoint-troubleshooting"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 6
+title: "Chapter 9 Checkpoint: Troubleshooting Exam"
+learn: "docs/learn/09-troubleshooting.md"
+cka_domain: "Troubleshooting"
+difficulty: "exam"
+par_minutes: 14
+xp: 320
+exam_mode: true
+pass_percentage: 80
+story: |
+  CHAPTER 9 CHECKPOINT (EXAM MODE) — Hints and the Mentor are locked; 14-minute clock!
+  Diagnose and repair a multi-layer outage in namespace `ckpt-09` and on `cka-worker`:
+  1. Pod `ckpt09-crash` (`busybox:1.36`) is crash-looping because of a command typo (`slp 3600`). Fix it so it runs `sleep 3600` cleanly.
+  2. Deployment `ckpt09-app` (2 replicas, `app=ckpt09-app`) is stuck because `cka-worker` has taint `ckpt09=blocked:NoSchedule` AND its container image is invalid (`nginx:1.27-nonexistent`). Remove the taint from `cka-worker` and fix `ckpt09-app` image to `nginx:1.27-alpine`.
+  3. Service `ckpt09-svc` has 0 endpoints (`selector` wrong) and NetworkPolicy `ckpt09-allow` has a label typo blocking `role=client` pods. Fix both so pods labeled `role=client` can reach `http://ckpt09-svc` while pods labeled `role=guest` remain blocked.
+namespace: "ckpt-09"
+setup:
+  namespaces: ["ckpt-09"]
+  extra_commands:
+    - "taint nodes cka-worker ckpt09=blocked:NoSchedule --overwrite"
+  node_actions:
+    - node: "cka-control-plane"
+      command: "true"
+      cleanup_command: "KUBECONFIG=/etc/kubernetes/admin.conf kubectl taint nodes cka-worker ckpt09=blocked:NoSchedule- 2>/dev/null || true"
+  manifests:
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: ckpt09-crash
+        namespace: ckpt-09
+      spec:
+        containers:
+          - name: busy
+            image: busybox:1.36
+            command: ["sh", "-c", "slp 3600"]
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ckpt09-app
+        namespace: ckpt-09
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: ckpt09-app
+        template:
+          metadata:
+            labels:
+              app: ckpt09-app
+          spec:
+            nodeSelector:
+              kubernetes.io/hostname: cka-worker
+            containers:
+              - name: nginx
+                image: nginx:1.27-nonexistent
+                ports:
+                  - containerPort: 80
+    - |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: ckpt09-svc
+        namespace: ckpt-09
+      spec:
+        selector:
+          app: wrong-label
+        ports:
+          - port: 80
+            targetPort: 80
+    - |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: ckpt09-deny
+        namespace: ckpt-09
+      spec:
+        podSelector: {}
+        policyTypes: ["Ingress"]
+    - |
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: ckpt09-allow
+        namespace: ckpt-09
+      spec:
+        podSelector:
+          matchLabels:
+            app: ckpt09-app
+        policyTypes: ["Ingress"]
+        ingress:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    role: front-end
+            ports:
+              - protocol: TCP
+                port: 80
+objectives:
+  - id: "ckpt09-crash-fixed"
+    description: "Pod 'ckpt09-crash' is Running and Ready"
+    check:
+      type: "pod_running"
+      params:
+        name: "ckpt09-crash"
+        namespace: "ckpt-09"
+  - id: "ckpt09-worker-untainted"
+    description: "Node 'cka-worker' no longer has taint 'ckpt09'"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker"
+        taint_absent: "ckpt09="
+  - id: "ckpt09-app-ready"
+    description: "Deployment 'ckpt09-app' has 2/2 ready replicas on 'nginx:1.27-alpine'"
+    check:
+      type: "deployment_state"
+      params:
+        name: "ckpt09-app"
+        namespace: "ckpt-09"
+        replicas: 2
+        image: "nginx:1.27-alpine"
+  - id: "ckpt09-svc-endpoints"
+    description: "Service 'ckpt09-svc' has 2 ready endpoints on port 80"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "ckpt09-svc"
+        namespace: "ckpt-09"
+        port: 80
+        min_endpoints: 2
+  - id: "ckpt09-net-client"
+    description: "Pod with label role=client CAN reach http://ckpt09-svc"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "ckpt-09"
+        url: "http://ckpt09-svc"
+        from_labels:
+          role: "client"
+        expect_success: true
+  - id: "ckpt09-net-guest-blocked"
+    description: "Pod with label role=guest remains BLOCKED from http://ckpt09-svc"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "ckpt-09"
+        url: "http://ckpt09-svc"
+        from_labels:
+          role: "guest"
+        expect_success: false
+hints:
+  - tier: 1
+    text: "Use `describe pod` on `ckpt09-crash` and `ckpt09-app`, `get nodes` / `describe node cka-worker`, and `get svc,endpoints,netpol -n ckpt-09`."
+  - tier: 2
+    text: "Replace `ckpt09-crash` (`--force`), untaint `cka-worker` (`ckpt09=blocked:NoSchedule-`), `set image deploy/ckpt09-app`, and patch `ckpt09-svc` + `ckpt09-allow`."
+  - tier: 3
+    text: |
+      Replace `ckpt09-crash` with `sleep 3600`, remove taint `ckpt09=blocked:NoSchedule-` from `cka-worker`, set `ckpt09-app` image to `nginx:1.27-alpine`, patch `ckpt09-svc` selector to `app: ckpt09-app`, and patch `ckpt09-allow` `role` to `client`.
+solution_md: |
+  ### Chapter 9 Checkpoint Debrief
+  Triage top-down: clear node scheduling blockers (`taint ...-`), fix immutable Pod commands with `replace --force`, update Deployment images, match Service selectors to Pod labels, and verify NetworkPolicy selectors end-to-end.
+solution_script: |
+  kubectl --context kind-cka -n ckpt-09 delete pod ckpt09-crash --ignore-not-found
+  kubectl --context kind-cka -n ckpt-09 run ckpt09-crash --image=busybox:1.36 --restart=Never --command -- sh -c 'sleep 3600'
+  kubectl --context kind-cka taint nodes cka-worker ckpt09=blocked:NoSchedule-
+  kubectl --context kind-cka -n ckpt-09 set image deploy/ckpt09-app nginx=nginx:1.27-alpine
+  kubectl --context kind-cka -n ckpt-09 patch svc ckpt09-svc -p '{"spec":{"selector":{"app":"ckpt09-app"}}}'
+  kubectl --context kind-cka -n ckpt-09 patch netpol ckpt09-allow --type=json -p='[{"op":"replace","path":"/spec/ingress/0/from/0/podSelector/matchLabels/role","value":"client"}]'
+  kubectl --context kind-cka -n ckpt-09 rollout status deploy/ckpt09-app --timeout=120s
+  kubectl --context kind-cka -n ckpt-09 wait --for=condition=Ready pod/ckpt09-crash --timeout=90s
