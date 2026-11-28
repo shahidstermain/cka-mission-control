@@ -23,6 +23,10 @@
 
 ---
 
+<p align="center">
+  <img src="docs/images/dashboard-mission.png" alt="K8s Mission Control dashboard: campaign map, an active mission with live timer, the Mentor card and live cluster topology" width="900">
+</p>
+
 ## Why this exists
 
 Reading about taints doesn't prepare you for a `NoSchedule` taint on the only node that has your disk. The CKA is a **performance exam**: you get a terminal, a clock, and a broken cluster.
@@ -92,24 +96,30 @@ Full walkthrough: **[docs/getting-started.md](docs/getting-started.md)** · Prob
 
 Static hints give every learner the same text. The Mentor looks at **your** cluster:
 
-*Illustrative output of `cka mentor`:*
+Real output of `cka mentor` after four failed checks on `09-broken-app-trio`:
 
 ```text
-╭──────────────── Mentor · 09-broken-app-trio ────────────────╮
-│ Stuck-o-meter  ▓▓▓▓░░  Stuck   (4 failed checks, 118% of par)│
-│                                                              │
-│ Focus   Deployment 'api' has 2/2 ready replicas              │
-│ Your cluster says                                            │
-│   Deployment api: 0/2 ready (2 updated), expected 2          │
-│ Ask yourself                                                 │
-│   Compare `get deploy` with `rollout status`: which number   │
-│   is off?                                                    │
-│                                                              │
-│ Debug ladder                                                 │
-│   1. Observe  2. Hypothesize  3. Change ONE thing, re-observe│
-│                                                              │
-│ Free Tier-1 nudge unlocked ·  next hint: Tier 2 (-10% XP)    │
-╰──────────────────────────────────────────────────────────────╯
+╭──────────────────────── Mentor — 09-broken-app-trio ─────────────────────────╮
+│ Stuck-o-meter: ██░ Stuck (4 failed checks)                                   │
+│                                                                              │
+│ Progress: 0/3 objectives passing                                             │
+│ Focus: Pod 'crasher' is Running and Ready                                    │
+│ Your cluster says: Expected >= 1 Running/Ready pod(s), found 0               │
+│ Ask yourself: Run `kubectl describe pod` and read the Events at the bottom:  │
+│ what is the first warning?                                                   │
+│                                                                              │
+│ Debug ladder:                                                                │
+│   1. Observe: what does the cluster say right now? (get / describe / logs /  │
+│ events)                                                                      │
+│   2. Hypothesize: which single field or object explains the symptom?         │
+│   3. Change ONE thing, then re-observe before touching anything else.        │
+│                                                                              │
+│ Free Tier 1 nudge (you've earned it): Pod `command` is immutable — export    │
+│ `crasher` YAML (`kubectl get pod crasher -o yaml > c.yaml`), fix it, and     │
+│ `kubectl replace --force -f c.yaml`.                                         │
+│                                                                              │
+│ Next hint: `cka hint 1` (free)                                               │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
 - **Runs the real verifier** on your cluster (never records an attempt, never costs XP).

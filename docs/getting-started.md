@@ -92,6 +92,8 @@ cka check
 cka ui                # http://localhost:3847
 ```
 
+![Campaign overview](images/dashboard-campaign.png)
+
 You get the campaign map, mission panel with timer and objective checklist, the Mentor card, a live cluster topology panel (nodes, control-plane pods, pods in the mission namespace), and a searchable **Field Manual** of exam-grade commands. Header buttons **Pause** and **Exit** save RAM exactly like the CLI.
 
 ## 6. Pausing and quitting (save your laptop)

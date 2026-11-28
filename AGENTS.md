@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-`cka_labs/` contains the Python CLI, FastAPI server, Kubernetes helpers, mission loader, runner, verifier, and progress database. Keep course content in `missions/`, grouped by chapter; name files with an ordered prefix such as `02-taints-affinity.yaml`. Cluster configuration and bootstrap scripts live in `cluster/`. Python tests are in `tests/`. The React, TypeScript, and Vite dashboard lives in `web/src/`; its production build is `web/dist/`.
+`cka_labs/` contains the Python CLI, FastAPI server, Kubernetes helpers, mission loader, runner, verifier, and progress database. Keep course content in `missions/`, grouped by chapter; name files with an ordered prefix such as `02-taints-affinity.yaml`. Cluster configuration and bootstrap scripts live in `cluster/`. Python tests are in `tests/`. User documentation is in `docs/` (see also `README.md`, `CONTRIBUTING.md`, `CREDITS.md`); regenerate `docs/curriculum.md` when missions change. The React, TypeScript, and Vite dashboard lives in `web/src/`; its production build is `web/dist/`.
 
 ## Build, Test, and Development
 
@@ -24,7 +24,7 @@ Add or update focused pytest coverage in `tests/` for engine, API, database, ver
 
 ## Changes and Pull Requests
 
-No Git history is available in this checkout to infer a commit convention. Use concise, imperative commit subjects (for example, `Fix mission reset cleanup`). Pull requests should explain the learner-facing change, list test/build results, identify any cluster-affecting behavior, and include a dashboard screenshot when UI changes are visible.
+Use concise, imperative commit subjects (for example, `Fix mission reset cleanup`). Pull requests should explain the learner-facing change, list test/build results, identify any cluster-affecting behavior, and include a dashboard screenshot when UI changes are visible.
 
 ## Configuration and Safety
 
