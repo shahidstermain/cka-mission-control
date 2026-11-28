@@ -32,7 +32,7 @@ flowchart LR
 | 3 | [Logging & Monitoring](learn/03-logging-monitoring.md) | Primer + `cka quiz 3` (~15m) | 3 labs (`03-metrics-hog-hunt` … `03-hpa-autoscaling`) | `03-checkpoint-monitoring` (10m) | ~45m |
 | 4 | [App Lifecycle](learn/04-app-lifecycle.md) | Primer + `cka quiz 4` (~25m) | 4 labs (`04-rolling-rollback` … `04-helm-kustomize`) | `04-checkpoint-lifecycle` (12m) | ~1.25h |
 | 5 | [Cluster Maintenance](learn/05-cluster-maintenance.md) | Primer + `cka quiz 5` (~25m) | 4 labs (`05-node-drain-maintenance` … `05-kubeadm-ops`) | `05-checkpoint-maintenance` (12m) | ~1.25h |
-| 6 | [Security](learn/06-security.md) | Primer + `cka quiz 6` (~30m) | 5 labs (`06-rbac-lockdown` … `06-network-policy`) | `06-checkpoint-security` (12m) | ~1.5h |
+| 6 | [Security](learn/06-security.md) | Primer + `cka quiz 6` (~30m) | 5 labs (`06-kubeconfig-contexts` → `06-tls-csr` → `06-rbac-lockdown` → … `06-network-policy`) | `06-checkpoint-security` (12m) | ~1.5h |
 | 7 | [Storage](learn/07-storage.md) | Primer + `cka quiz 7` (~15m) | 2 labs (`07-static-pv-pvc`, `07-dynamic-storageclass`) | `07-checkpoint-storage` (10m) | ~45m |
 | 8 | [Networking](learn/08-networking.md) | Primer + `cka quiz 8` (~25m) | 4 labs (`08-service-coredns` … `08-crd-cni-inspect`) | `08-checkpoint-networking` (12m) | ~1.25h |
 | 9 | [Troubleshooting](learn/09-troubleshooting.md) | Primer + `cka quiz 9` (~25m) | 5 labs (`09-broken-app-trio` … `09-worker-kubelet-recovery`) | `09-checkpoint-troubleshooting` (14m) | ~1.5h |

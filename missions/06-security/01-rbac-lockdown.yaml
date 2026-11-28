@@ -1,7 +1,7 @@
 id: "06-rbac-lockdown"
 chapter: 6
 chapter_title: "Security"
-order: 1
+order: 3
 title: "RBAC Least-Privilege Lockdown"
 learn: "docs/learn/06-security.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"

@@ -1,7 +1,7 @@
 id: "06-security-context"
 chapter: 6
 chapter_title: "Security"
-order: 3
+order: 4
 title: "Pod & Container SecurityContexts"
 learn: "docs/learn/06-security.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"

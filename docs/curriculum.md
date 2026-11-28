@@ -70,10 +70,10 @@ Generated from `missions/*.yaml` (41 missions, 150 objectives, 9,930 XP). Topic 
 
 | ID | Mission | Domain | Level | Par | XP | Objectives |
 |---|---|---|---|:--:|:--:|:--:|
-| `06-rbac-lockdown` | RBAC Least-Privilege Lockdown | Cluster Architecture, Installation & Configuration | intermediate | 7m | 200 | 4 |
-| `06-tls-csr` | TLS Client Key, CSR Submission & Approval | Cluster Architecture, Installation & Configuration | advanced | 10m | 250 | 3 |
-| `06-security-context` | Pod & Container SecurityContexts | Cluster Architecture, Installation & Configuration | intermediate | 6m | 180 | 4 |
 | `06-kubeconfig-contexts` | Kubeconfig Files & Multi-Context Switching | Cluster Architecture, Installation & Configuration | intermediate | 7m | 190 | 1 |
+| `06-tls-csr` | TLS Client Key, CSR Submission & Approval | Cluster Architecture, Installation & Configuration | advanced | 10m | 250 | 3 |
+| `06-rbac-lockdown` | RBAC Least-Privilege Lockdown | Cluster Architecture, Installation & Configuration | intermediate | 7m | 200 | 4 |
+| `06-security-context` | Pod & Container SecurityContexts | Cluster Architecture, Installation & Configuration | intermediate | 6m | 180 | 4 |
 | `06-network-policy` | Zero-Trust NetworkPolicies (Calico Enforced) | Services & Networking | advanced | 9m | 250 | 3 |
 
 ### Chapter 7: Storage
