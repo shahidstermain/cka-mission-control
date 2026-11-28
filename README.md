@@ -6,7 +6,6 @@
 
 **41 hands-on missions · a live 3-node cluster on your laptop · auto-graded against the real API server · a Mentor that reads *your* cluster and coaches you when you're stuck**
 
-[![CI](https://github.com/shahidstermain/cka-mission-control/actions/workflows/ci.yml/badge.svg)](https://github.com/shahidstermain/cka-mission-control/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Missions](https://img.shields.io/badge/missions-41-8A2BE2)
 ![Kubernetes](https://img.shields.io/badge/kubernetes-v1.3x-326CE5?logo=kubernetes&logoColor=white)
