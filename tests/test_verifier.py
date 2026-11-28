@@ -1,4 +1,8 @@
+import subprocess
 from unittest.mock import patch
+
+from cka_labs import k8s
+from cka_labs.k8s import KubectlError
 from cka_labs.models import CheckSpec, Objective
 from cka_labs.verifier import evaluate_objectives
 
@@ -118,3 +122,68 @@ def test_hpa_state_v2_metrics():
     assert _eval("hpa_state", good, hpa).passed
     assert not _eval("hpa_state", {**good, "cpu_utilization": 80}, hpa).passed
     assert not _eval("hpa_state", {**good, "target_name": "api"}, hpa).passed
+
+
+def _fake_kubectl(objects: dict[str, dict]):
+    def fake(args, *a, **kw):
+        kind = args[1]
+        if kind in objects:
+            return objects[kind]
+        raise KubectlError(f"{kind} not found")
+
+    return fake
+
+
+def _endpoints_objective() -> Objective:
+    return Objective(
+        id="e1",
+        description="selectorless service has backends",
+        check=CheckSpec(type="service_endpoints", params={"name": "legacy-db", "namespace": "lab-08-edge"}),
+    )
+
+
+def test_service_endpoints_reads_manual_endpoints_object():
+    objects = {
+        "svc": {"spec": {"ports": [{"port": 80}]}},
+        "endpoints": {"subsets": [{"addresses": [{"ip": "10.244.1.7"}]}]},
+    }
+    with patch("cka_labs.verifier.run_kubectl_json", side_effect=_fake_kubectl(objects)):
+        assert evaluate_objectives([_endpoints_objective()])[0].passed
+
+
+def test_service_endpoints_falls_back_to_endpointslices():
+    slice_ready = {"addresses": ["10.244.1.7"], "conditions": {"ready": True}}
+    slice_not_ready = {"addresses": ["10.244.1.8"], "conditions": {"ready": False}}
+    objects = {
+        "svc": {"spec": {"ports": [{"port": 80}]}},
+        "endpointslices": {"items": [{"endpoints": [slice_ready, slice_not_ready]}]},
+    }
+    with patch("cka_labs.verifier.run_kubectl_json", side_effect=_fake_kubectl(objects)):
+        result = evaluate_objectives([_endpoints_objective()])[0]
+    assert result.passed and "1 ready endpoint" in result.message
+
+    objects["endpointslices"] = {"items": [{"endpoints": [slice_not_ready]}]}
+    with patch("cka_labs.verifier.run_kubectl_json", side_effect=_fake_kubectl(objects)):
+        assert not evaluate_objectives([_endpoints_objective()])[0].passed
+
+
+def test_wait_for_api_ready_needs_consecutive_ok(monkeypatch):
+    answers = iter(["ok", "", "ok", "ok", "ok"])
+    calls = []
+
+    def fake_run(args, check=True, timeout=30):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, next(answers), "")
+
+    monkeypatch.setattr(k8s, "run_kubectl", fake_run)
+    monkeypatch.setattr(k8s.time, "sleep", lambda s: None)
+    assert k8s.wait_for_api_ready(timeout_s=30, stable_checks=3)
+    assert len(calls) == 5
+
+
+def test_wait_for_api_ready_times_out(monkeypatch):
+    monkeypatch.setattr(k8s, "run_kubectl", lambda *a, **kw: subprocess.CompletedProcess(a, 1, "", "refused"))
+    monkeypatch.setattr(k8s.time, "sleep", lambda s: None)
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr(k8s.time, "monotonic", lambda: next(clock))
+    assert not k8s.wait_for_api_ready(timeout_s=30)

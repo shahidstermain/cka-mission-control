@@ -1,7 +1,7 @@
 id: "06-network-policy"
 chapter: 6
 chapter_title: "Security"
-order: 5
+order: 7
 title: "Zero-Trust NetworkPolicies (Calico Enforced)"
 learn: "docs/learn/06-security.md"
 cka_domain: "Services & Networking"

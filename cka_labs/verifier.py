@@ -203,15 +203,7 @@ def _check_service_endpoints(params: dict[str, Any]) -> tuple[bool, str]:
         if int(exp_port) not in ports:
             return False, f"Service {name} ports {ports} do not include {exp_port}"
 
-    try:
-        ep = run_kubectl_json(["get", "endpoints", name, "-n", ns])
-    except KubectlError:
-        return False, f"Endpoints for service {name} not found"
-
-    addresses = []
-    for subset in ep.get("subsets", []):
-        addresses.extend(subset.get("addresses", []))
-
+    addresses = _ready_endpoint_addresses(name, ns)
     min_ep = int(params.get("min_endpoints", 1))
     if len(addresses) < min_ep:
         return False, f"Service {name} has {len(addresses)} ready endpoint(s), expected >= {min_ep}"
@@ -415,12 +407,33 @@ def _service_from_url(url: str, default_ns: str) -> tuple[str, str] | None:
     return None
 
 
-def _service_has_ready_endpoints(svc: str, ns: str) -> bool:
+def _ready_endpoint_addresses(svc: str, ns: str) -> list[str]:
+    """Ready backend IPs of a Service, from v1 Endpoints or, failing that, its EndpointSlices.
+
+    Selectorless Services may be backed by a hand-written Endpoints object or EndpointSlice; both count.
+    """
+    addresses: list[str] = []
     try:
         ep = run_kubectl_json(["get", "endpoints", svc, "-n", ns])
+        for subset in ep.get("subsets", []) or []:
+            addresses.extend(a.get("ip", "") for a in subset.get("addresses", []) or [])
     except KubectlError:
-        return False
-    return any(subset.get("addresses") for subset in ep.get("subsets", []) or [])
+        pass
+    if addresses:
+        return addresses
+    try:
+        slices = run_kubectl_json(["get", "endpointslices", "-n", ns, "-l", f"kubernetes.io/service-name={svc}"])
+    except KubectlError:
+        return []
+    for item in slices.get("items", []) or []:
+        for endpoint in item.get("endpoints", []) or []:
+            if (endpoint.get("conditions") or {}).get("ready", True) is not False:
+                addresses.extend(endpoint.get("addresses", []) or [])
+    return addresses
+
+
+def _service_has_ready_endpoints(svc: str, ns: str) -> bool:
+    return bool(_ready_endpoint_addresses(svc, ns))
 
 
 def _check_connectivity(params: dict[str, Any]) -> tuple[bool, str]:

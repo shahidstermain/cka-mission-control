@@ -945,4 +945,193 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             C11_TIME,
         ),
     ],
+    # ------------------------------------------------------------------ Missions added in phase 2
+    "05-etcd-live-cutover": [
+        Q(
+            "After `etcdutl snapshot restore ... --data-dir /var/lib/etcd-from-backup`, what makes etcd actually serve the restored data?",
+            [
+                "Nothing; etcd notices the new directory automatically",
+                "Pointing the etcd-data hostPath in the etcd static Pod manifest at the new directory",
+                "Running `etcdctl member add`",
+                "Restarting the kube-apiserver Pod",
+            ],
+            "b",
+            "Restore only writes files. The cutover is the manifest edit; the kubelet then restarts etcd on the new data.",
+            C5_FLOW,
+        ),
+        Q(
+            "Why pass `--bump-revision` with `--mark-compacted` when restoring a live cluster?",
+            [
+                "It makes the snapshot smaller",
+                "It encrypts the restored data",
+                "It moves etcd's revision forward so watchers re-list instead of missing changes",
+                "It is required to restore over the live data directory",
+            ],
+            "c",
+            "Without a bump, revisions go backwards and informers holding newer resourceVersions can miss updates.",
+            C5_MODERN,
+        ),
+    ],
+    "06-clusterroles-serviceaccounts": [
+        Q(
+            "You bind the built-in ClusterRole `view` with a RoleBinding in namespace `team-a`. Where does the access apply?",
+            ["In every namespace", "Only in `team-a`", "Only to cluster-scoped resources", "Nowhere: RoleBindings cannot reference ClusterRoles"],
+            "b",
+            "The binding decides the scope: a RoleBinding limits a ClusterRole's rules to its own namespace.",
+            C6_MODEL,
+        ),
+        Q(
+            "Which command mints a short-lived token for ServiceAccount `bot` in namespace `ops`?",
+            [
+                "kubectl -n ops create token bot --duration=10m",
+                "kubectl -n ops get secret bot-token -o yaml",
+                "kubectl -n ops create secret token bot",
+                "kubectl -n ops describe sa bot",
+            ],
+            "a",
+            "`kubectl create token` uses the TokenRequest API; no long-lived token Secret is created.",
+            C6_CMD,
+        ),
+    ],
+    "06-registry-secrets-cert-audit": [
+        Q(
+            "How can every new Pod in a namespace pull from a private registry without editing each Pod spec?",
+            [
+                "Label the namespace with the registry name",
+                "Add the pull Secret to the `imagePullSecrets` of the namespace's `default` ServiceAccount",
+                "Mount the Secret into the kubelet",
+                "Set `imagePullPolicy: Always`",
+            ],
+            "b",
+            "ServiceAccount admission copies the ServiceAccount's imagePullSecrets into Pods that use it.",
+            C6_ESS,
+        ),
+        Q(
+            "A client gets `x509: certificate is valid for kubernetes, kubernetes.default, not api.nebula.lan`. What is wrong?",
+            [
+                "The client's token expired",
+                "The API server's serving certificate has no SAN for the name the client used",
+                "RBAC denies the request",
+                "The CA bundle is in the wrong format",
+            ],
+            "b",
+            "Serving certificates must list every DNS name and IP clients connect to in their Subject Alternative Names.",
+            C6_ESS,
+        ),
+    ],
+    "08-nodeport-external-egress": [
+        Q(
+            "A Service has no `spec.selector`. How does it get backends?",
+            [
+                "The EndpointSlice controller picks Pods with matching names",
+                "You create an Endpoints object (same name) or an EndpointSlice labelled with the Service name",
+                "It forwards to every Pod in the namespace",
+                "It cannot have backends",
+            ],
+            "b",
+            "Selectorless Services are how you give an external system a stable in-cluster DNS name.",
+            C8_REQ,
+        ),
+        Q(
+            "An egress NetworkPolicy allows only TCP 80 to `app=shop`. Why do the selected Pods fail to reach `http://shop`?",
+            [
+                "NodePort Services ignore NetworkPolicy",
+                "DNS lookups (port 53) are now blocked too, so the name never resolves",
+                "Egress policies need an ingress rule as well",
+                "Port 80 must be written as a named port",
+            ],
+            "b",
+            "Once egress is restricted, DNS is just another destination: allow UDP/TCP 53 to kube-system.",
+            C8_CHECK,
+        ),
+    ],
+    "08-operator-reconcile": [
+        Q(
+            "A controller's `PATCH .../beacons/aurora/status` returns 404 although `kubectl get beacon aurora` works. Most likely cause?",
+            [
+                "The controller lacks RBAC",
+                "The CRD does not enable the `status` subresource",
+                "The Beacon is in another namespace",
+                "The CRD is cluster-scoped",
+            ],
+            "b",
+            "`/status` only exists when `subresources.status` is set on the CRD version.",
+            C8_WHY,
+        ),
+        Q(
+            "Which RBAC rule lets an operator update only the status of `beacons.ops.nebula.io` objects?",
+            [
+                "apiGroups [\"\"], resources [\"beacons\"], verbs [\"patch\"]",
+                "apiGroups [\"ops.nebula.io\"], resources [\"beacons/status\"], verbs [\"patch\"]",
+                "apiGroups [\"ops.nebula.io\"], resources [\"status\"], verbs [\"update\"]",
+                "apiGroups [\"apiextensions.k8s.io\"], resources [\"customresourcedefinitions\"], verbs [\"patch\"]",
+            ],
+            "b",
+            "Custom resources use their own API group, and subresources are written as `<plural>/<subresource>`.",
+            C8_CHECK,
+        ),
+    ],
+    "09-storage-log-forensics": [
+        Q(
+            "A PVC stays Pending and `describe` says `storageclass \"standrad\" not found`. How do you fix it?",
+            [
+                "kubectl edit the PVC's storageClassName",
+                "Delete and re-create the PVC with the correct storageClassName",
+                "Create a PV named standrad",
+                "Restart the provisioner",
+            ],
+            "b",
+            "`spec.storageClassName` is immutable on a PVC, so you re-create the claim (the Pod picks it up by name).",
+            C9_FLOW,
+        ),
+        Q(
+            "A container is in CrashLoopBackOff and `kubectl logs` only shows `starting`. Where is the real error?",
+            [
+                "kubectl get events --all-namespaces",
+                "kubectl logs <pod> --previous",
+                "kubectl describe node",
+                "kubectl top pod",
+            ],
+            "b",
+            "`--previous` prints the output of the last crashed instance of the container.",
+            C9_CMD,
+        ),
+    ],
+    "09-apiserver-kcm-recovery": [
+        Q(
+            "`kubectl` gets `connection refused` from the API server. Which tool still shows the failing control-plane containers?",
+            ["kubectl get pods -n kube-system", "crictl ps -a on the control-plane node", "kubectl describe node", "helm status"],
+            "b",
+            "Static Pods are run by the kubelet; `crictl ps -a`, `crictl logs` and `/var/log/pods` work without the API.",
+            C9_HABITS,
+        ),
+        Q(
+            "Deployments are accepted but never get ReplicaSets or Pods. Which component is most likely down?",
+            ["kube-scheduler", "kube-controller-manager", "kube-proxy", "CoreDNS"],
+            "b",
+            "The Deployment and ReplicaSet controllers live in kube-controller-manager; the scheduler only places Pods that exist.",
+            C9_FLOW,
+        ),
+    ],
+    "09-kubelet-config-kube-proxy": [
+        Q(
+            "A worker's kubelet keeps restarting. Where do you find the reason?",
+            ["kubectl logs kubelet", "journalctl -u kubelet on that node", "kubectl get events -n kube-system", "/var/log/pods on the control plane"],
+            "b",
+            "The kubelet is a systemd service, not a Pod; its own logs are in the journal.",
+            C9_CMD,
+        ),
+        Q(
+            "A DaemonSet rollout is stuck with one Pod in ImagePullBackOff. What is the quickest safe fix?",
+            [
+                "Delete the DaemonSet",
+                "`kubectl rollout undo ds/<name>` (or set the image back to a valid tag)",
+                "Cordon the node",
+                "Increase maxUnavailable to 100%",
+            ],
+            "b",
+            "Rolling back the Pod template replaces the broken Pod with the last working revision.",
+            C9_HABITS,
+        ),
+    ],
 }

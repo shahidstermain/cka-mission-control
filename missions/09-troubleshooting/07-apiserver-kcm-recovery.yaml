@@ -1,0 +1,144 @@
+id: "09-apiserver-kcm-recovery"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 7
+title: "API Server & Controller-Manager Recovery"
+learn: "docs/learn/09-troubleshooting.md"
+cka_domain: "Troubleshooting"
+difficulty: "advanced"
+par_minutes: 15
+xp: 340
+story: |
+  A late-night "tidy-up" of the control-plane manifests on `cka-control-plane` went wrong. Now `kubectl` cannot reach
+  the API server at all, and earlier someone noticed that Deployment `ledger-api` in `lab-09-cp` was accepted but
+  never got any Pods.
+  Without kubectl, work on the node itself (`podman exec -it cka-control-plane bash`): use `crictl ps -a`,
+  `crictl logs` and `/var/log/pods/` to find which static Pods are failing and why, then fix their manifests in
+  `/etc/kubernetes/manifests/`. Done means: the `kube-apiserver` and `kube-controller-manager` static Pods are
+  Running, the API server talks to etcd on its standard client port, and `ledger-api` has 2/2 ready replicas.
+grading_note: "The API server is down for most of this lab, so `cka check` reports 'cluster unreachable' until it is back."
+namespace: "lab-09-cp"
+setup:
+  namespaces: ["lab-09-cp"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: |
+        set -e
+        B=/root/cka-backup/09-apiserver-kcm
+        M=/etc/kubernetes/manifests
+        mkdir -p "$B"
+        [ -f "$B/kube-apiserver.yaml" ] || cp "$M/kube-apiserver.yaml" "$B/"
+        [ -f "$B/kube-controller-manager.yaml" ] || cp "$M/kube-controller-manager.yaml" "$B/"
+        sed -i 's#--kubeconfig=/etc/kubernetes/controller-manager.conf#--kubeconfig=/etc/kubernetes/controler-manager.conf#' "$M/kube-controller-manager.yaml"
+        for i in $(seq 1 30); do
+          if [ -z "$(crictl ps --name kube-controller-manager --state running -q)" ]; then
+            sleep 2
+            [ -z "$(crictl ps --name kube-controller-manager --state running -q)" ] && break
+          fi
+          sleep 2
+        done
+        cat <<'EOF' | kubectl --kubeconfig /etc/kubernetes/admin.conf apply -f -
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: ledger-api
+          namespace: lab-09-cp
+        spec:
+          replicas: 2
+          selector:
+            matchLabels:
+              app: ledger-api
+          template:
+            metadata:
+              labels:
+                app: ledger-api
+            spec:
+              containers:
+                - name: api
+                  image: nginx:1.27-alpine
+        EOF
+        sed -i 's#--etcd-servers=https://127.0.0.1:2379#--etcd-servers=https://127.0.0.1:2399#' "$M/kube-apiserver.yaml"
+      cleanup_command: |
+        B=/root/cka-backup/09-apiserver-kcm
+        M=/etc/kubernetes/manifests
+        [ -d "$B" ] || exit 0
+        api=0
+        if grep -q 'etcd-servers=https://127.0.0.1:2399' "$M/kube-apiserver.yaml" && [ -f "$B/kube-apiserver.yaml" ]; then
+          cp "$B/kube-apiserver.yaml" "$M/kube-apiserver.yaml"; api=1
+        fi
+        if grep -q 'controler-manager.conf' "$M/kube-controller-manager.yaml" && [ -f "$B/kube-controller-manager.yaml" ]; then
+          cp "$B/kube-controller-manager.yaml" "$M/kube-controller-manager.yaml"
+        fi
+        rm -rf "$B"
+        if [ "$api" = 1 ]; then
+          END=$(( $(date +%s) + 70 ))
+          ok=0; while [ "$(date +%s)" -lt "$END" ]; do if curl -sk -m 2 https://127.0.0.1:6443/readyz | grep -qx ok; then ok=$((ok+1)); [ "$ok" -ge 3 ] && break; else ok=0; fi; sleep 2; done
+        fi
+        exit 0
+objectives:
+  - id: "etcd-port"
+    description: "kube-apiserver points at etcd on the standard client port 2379"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "grep -- '--etcd-servers=' /etc/kubernetes/manifests/kube-apiserver.yaml"
+        expected_contains: "https://127.0.0.1:2379"
+  - id: "apiserver-running"
+    description: "Static Pod kube-apiserver-cka-control-plane is Running"
+    check:
+      type: "pod_running"
+      params:
+        name: "kube-apiserver-cka-control-plane"
+        namespace: "kube-system"
+  - id: "kcm-running"
+    description: "Static Pod kube-controller-manager-cka-control-plane is Running"
+    check:
+      type: "pod_running"
+      params:
+        name: "kube-controller-manager-cka-control-plane"
+        namespace: "kube-system"
+  - id: "ledger-api-ready"
+    description: "Deployment 'ledger-api' in 'lab-09-cp' has 2/2 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "ledger-api"
+        namespace: "lab-09-cp"
+        replicas: 2
+hints:
+  - tier: 1
+    text: "With the API down, the kubelet is your only window: `crictl ps -a | grep -E 'apiserver|controller'` and `crictl logs <container-id>` (or `/var/log/pods/kube-system_*`). Fix one failure at a time, starting with the API server."
+  - tier: 2
+    text: "The API server log ends with repeated failures to reach etcd: compare `--etcd-servers` with the port etcd listens on (`grep listen-client /etc/kubernetes/manifests/etcd.yaml`). The controller-manager log complains about a kubeconfig file: `ls /etc/kubernetes/*.conf` and compare with `--kubeconfig`."
+  - tier: 3
+    text: |
+      ```bash
+      podman exec -it cka-control-plane bash
+      sed -i 's#127.0.0.1:2399#127.0.0.1:2379#' /etc/kubernetes/manifests/kube-apiserver.yaml
+      sed -i 's#controler-manager.conf#controller-manager.conf#' /etc/kubernetes/manifests/kube-controller-manager.yaml
+      exit
+      kubectl get --raw /readyz                   # repeat until 'ok' (about 30-60s)
+      kubectl -n kube-system get pods | grep -E 'apiserver|controller'
+      kubectl -n lab-09-cp rollout status deploy/ledger-api
+      ```
+solution_md: |
+  ### Debugging the control plane from the node
+  - **No API server, no kubectl.** Control-plane components are static Pods: the kubelet reads
+    `/etc/kubernetes/manifests/` directly and keeps running them even when the API is gone. `crictl ps -a`,
+    `crictl logs` and `/var/log/pods/` work without the API.
+  - **kube-apiserver** died because `--etcd-servers` pointed at port 2399, but etcd serves clients on 2379
+    (`--listen-client-urls` in `etcd.yaml`). The log shows repeated etcd connection failures.
+  - **kube-controller-manager** could not load `--kubeconfig=/etc/kubernetes/controler-manager.conf` (a typo). With
+    the controller-manager down, the API happily stores Deployments, but nothing creates their ReplicaSets or Pods:
+    the classic "Deployment exists, zero Pods" symptom.
+  - Saving a manifest makes the kubelet re-create the static Pod within seconds. Give the API server time
+    (`kubectl get --raw /readyz`) before declaring victory.
+solution_script: |
+  podman exec cka-control-plane sh -c "sed -i 's#--etcd-servers=https://127.0.0.1:2399#--etcd-servers=https://127.0.0.1:2379#' /etc/kubernetes/manifests/kube-apiserver.yaml && sed -i 's#controler-manager.conf#controller-manager.conf#' /etc/kubernetes/manifests/kube-controller-manager.yaml"
+  for i in $(seq 1 60); do
+    kubectl --context kind-cka get --raw /readyz >/dev/null 2>&1 && break
+    sleep 3
+  done
+  kubectl --context kind-cka -n lab-09-cp rollout status deploy/ledger-api --timeout=150s || true
+selftest_timeout: 300

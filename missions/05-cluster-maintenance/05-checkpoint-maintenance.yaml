@@ -1,7 +1,7 @@
 id: "05-checkpoint-maintenance"
 chapter: 5
 chapter_title: "Cluster Maintenance"
-order: 5
+order: 6
 title: "Chapter 5 Checkpoint: Cluster Maintenance Exam"
 learn: "docs/learn/05-cluster-maintenance.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"

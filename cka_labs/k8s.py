@@ -212,6 +212,27 @@ def is_cluster_reachable() -> bool:
         return False
 
 
+def wait_for_api_ready(timeout_s: float = 150, stable_checks: int = 3, interval_s: float = 2) -> bool:
+    """Block until the API server answers `/readyz` with `ok` several times in a row.
+
+    Node-level repairs (etcd cutover rollback, restored static-Pod manifests) restart etcd or the
+    API server, and the first `ok` can be followed by another restart. Returns False on timeout.
+    """
+    deadline = time.monotonic() + timeout_s
+    streak = 0
+    while time.monotonic() < deadline:
+        try:
+            res = run_kubectl(["get", "--raw", "/readyz", "--request-timeout=3s"], check=False, timeout=6)
+            ready = res.returncode == 0 and res.stdout.strip() == "ok"
+        except subprocess.TimeoutExpired:
+            ready = False
+        streak = streak + 1 if ready else 0
+        if streak >= stable_checks:
+            return True
+        time.sleep(interval_s)
+    return False
+
+
 def get_cluster_topology() -> dict[str, Any]:
     power_state = get_cluster_power_state()
     if power_state != "running" or not is_cluster_reachable():

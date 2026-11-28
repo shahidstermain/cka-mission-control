@@ -1,0 +1,225 @@
+id: "08-nodeport-external-egress"
+chapter: 8
+chapter_title: "Networking"
+order: 5
+title: "NodePort, Selectorless Services & Egress Policy"
+learn: "docs/learn/08-networking.md"
+cka_domain: "Services & Networking"
+difficulty: "advanced"
+par_minutes: 12
+xp: 280
+story: |
+  The storefront in `lab-08-edge` must be reachable from outside the cluster, it must talk to a legacy database that
+  is not managed by any Service selector, and untrusted sandbox Pods must be fenced in.
+  1. Expose Deployment `shop-web` (Pods labelled `app=shop`, port 80) with a `NodePort` Service `shop-nodeport` on
+     port 80 and fixed nodePort `30080`.
+  2. The legacy database runs as Pod `legacy-db` in `lab-08-legacy` (treat its IP as an external address). Create a
+     Service `legacy-db` in `lab-08-edge` on port 80 with NO selector, and point it at the database by hand-writing
+     its endpoints (an `Endpoints` object or an `EndpointSlice`) with that Pod's IP and port 80.
+  3. Create NetworkPolicy `sandbox-egress` in `lab-08-edge` for Pods labelled `role=sandbox`: allow egress only for
+     DNS (UDP and TCP 53) to the `kube-system` namespace and TCP 80 to Pods labelled `app=shop`. Everything else they
+     send must be dropped. Pods without the label must not be affected.
+namespace: "lab-08-edge"
+setup:
+  namespaces: ["lab-08-edge", "lab-08-legacy"]
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: shop-web
+        namespace: lab-08-edge
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: shop
+        template:
+          metadata:
+            labels:
+              app: shop
+          spec:
+            containers:
+              - name: web
+                image: nginx:1.27-alpine
+                ports:
+                  - containerPort: 80
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: legacy-db
+        namespace: lab-08-legacy
+        labels:
+          tier: legacy
+      spec:
+        containers:
+          - name: db
+            image: nginx:1.27-alpine
+            ports:
+              - containerPort: 80
+objectives:
+  - id: "nodeport-service"
+    description: "Service 'shop-nodeport' is type NodePort on port 80 with ready endpoints"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "shop-nodeport"
+        namespace: "lab-08-edge"
+        service_type: "NodePort"
+        port: 80
+        min_endpoints: 2
+  - id: "nodeport-fixed"
+    description: "Service 'shop-nodeport' uses nodePort 30080"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "service"
+        name: "shop-nodeport"
+        namespace: "lab-08-edge"
+        path: "spec.ports[0].nodePort"
+        expected: "30080"
+  - id: "nodeport-reachable"
+    description: "The storefront answers on <node-ip>:30080 from node cka-worker"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-worker"
+        command: "IP=$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1); curl -s -o /dev/null -m 5 -w '%{http_code}' http://$IP:30080/"
+        expected_contains: "200"
+  - id: "legacy-endpoints"
+    description: "Selectorless Service 'legacy-db' has a hand-written backend"
+    check:
+      type: "service_endpoints"
+      params:
+        name: "legacy-db"
+        namespace: "lab-08-edge"
+        port: 80
+        min_endpoints: 1
+  - id: "legacy-reachable"
+    description: "An unlabelled Pod in 'lab-08-edge' reaches http://legacy-db"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-08-edge"
+        url: "http://legacy-db"
+        expect_success: true
+  - id: "sandbox-reaches-shop"
+    description: "A role=sandbox Pod still resolves DNS and reaches http://shop-nodeport"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-08-edge"
+        url: "http://shop-nodeport"
+        from_labels: {role: "sandbox"}
+        expect_success: true
+  - id: "sandbox-blocked"
+    description: "A role=sandbox Pod is blocked from http://legacy-db"
+    check:
+      type: "connectivity_check"
+      params:
+        namespace: "lab-08-edge"
+        url: "http://legacy-db"
+        from_labels: {role: "sandbox"}
+        expect_success: false
+hints:
+  - tier: 1
+    text: "`kubectl expose` can't pin a nodePort, so edit or write the Service. A Service without `spec.selector` gets no automatic endpoints: you write them yourself, named exactly like the Service."
+  - tier: 2
+    text: "Find the database IP with `kubectl -n lab-08-legacy get pod legacy-db -o wide`. An egress policy that allows only `app=shop` also blocks DNS, so add a rule to `namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}` on port 53 (UDP and TCP)."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-08-edge create service nodeport shop-nodeport --tcp=80:80 --node-port=30080
+      kubectl -n lab-08-edge set selector service shop-nodeport app=shop
+      DB_IP=$(kubectl -n lab-08-legacy get pod legacy-db -o jsonpath='{.status.podIP}')
+      # Service legacy-db: ports [{port: 80}], no selector
+      # Endpoints legacy-db: subsets [{addresses: [{ip: $DB_IP}], ports: [{port: 80}]}]
+      # NetworkPolicy sandbox-egress: podSelector role=sandbox, policyTypes [Egress],
+      #   egress: [{to: kube-system namespace, ports: 53/UDP, 53/TCP}, {to: podSelector app=shop, ports: 80/TCP}]
+      ```
+solution_md: |
+  ### Three Service patterns and an egress fence
+  - **NodePort** opens the same port (30000-32767) on every node and forwards it to the Service. Pin it with
+    `spec.ports[].nodePort`; omit it and the API server picks one.
+  - **Selectorless Service.** With no `spec.selector`, the EndpointSlice controller leaves the Service alone and you
+    supply the backends: an `Endpoints` object with the same name (mirrored into an EndpointSlice for you) or an
+    `EndpointSlice` labelled `kubernetes.io/service-name: legacy-db`. This is how you give an external database a
+    stable in-cluster DNS name.
+  - **Egress policy.** Once a Pod is selected by a policy with `policyTypes: [Egress]`, only listed destinations are
+    allowed. DNS is a destination too, so allow port 53 to `kube-system`. Policies match the Pod IP and port after
+    the Service is translated, so "TCP 80 to `app=shop`" also covers `http://shop-nodeport` while `http://legacy-db`
+    (a Pod in another namespace) stays blocked.
+solution_script: |
+  K="kubectl --context kind-cka"
+  for i in $(seq 1 30); do
+    DB_IP=$($K -n lab-08-legacy get pod legacy-db -o jsonpath='{.status.podIP}' 2>/dev/null)
+    [ -n "$DB_IP" ] && break
+    sleep 2
+  done
+  test -n "$DB_IP"
+  cat <<EOF | $K apply -f -
+  apiVersion: v1
+  kind: Service
+  metadata:
+    name: shop-nodeport
+    namespace: lab-08-edge
+  spec:
+    type: NodePort
+    selector:
+      app: shop
+    ports:
+      - port: 80
+        targetPort: 80
+        nodePort: 30080
+  ---
+  apiVersion: v1
+  kind: Service
+  metadata:
+    name: legacy-db
+    namespace: lab-08-edge
+  spec:
+    ports:
+      - port: 80
+        targetPort: 80
+  ---
+  apiVersion: v1
+  kind: Endpoints
+  metadata:
+    name: legacy-db
+    namespace: lab-08-edge
+  subsets:
+    - addresses:
+        - ip: ${DB_IP}
+      ports:
+        - port: 80
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: sandbox-egress
+    namespace: lab-08-edge
+  spec:
+    podSelector:
+      matchLabels:
+        role: sandbox
+    policyTypes: ["Egress"]
+    egress:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+        ports:
+          - protocol: UDP
+            port: 53
+          - protocol: TCP
+            port: 53
+      - to:
+          - podSelector:
+              matchLabels:
+                app: shop
+        ports:
+          - protocol: TCP
+            port: 80
+  EOF
+selftest_timeout: 180

@@ -1,0 +1,169 @@
+id: "09-storage-log-forensics"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 6
+title: "Pending Storage & Crash Log Forensics"
+learn: "docs/learn/09-troubleshooting.md"
+cka_domain: "Troubleshooting"
+difficulty: "advanced"
+par_minutes: 10
+xp: 280
+story: |
+  Two tickets landed on the reporting stack in `lab-09-reports`:
+  1. Pod `report-writer` has been `Pending` since the deploy. Its claim `reports-pvc` never bound. Find out why and
+     make the claim bind with the cluster's `standard` StorageClass (1Gi, ReadWriteOnce), keeping the claim name
+     `reports-pvc`, so `report-writer` runs.
+  2. Deployment `batch-runner` crash-loops. Read the logs of the crashed container and record the error code it
+     prints in ConfigMap `incident-notes` under key `crash_code` (in `lab-09-reports`). Then fix the root cause the
+     log names (the job reads its bucket name from the environment; use `nebula-reports`) so `batch-runner` is Ready.
+namespace: "lab-09-reports"
+setup:
+  namespaces: ["lab-09-reports"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: reports-pvc
+        namespace: lab-09-reports
+      spec:
+        storageClassName: standrad
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+    - |
+      apiVersion: v1
+      kind: Pod
+      metadata:
+        name: report-writer
+        namespace: lab-09-reports
+        labels:
+          app: report-writer
+      spec:
+        containers:
+          - name: writer
+            image: busybox:1.36
+            command: ["sh", "-c", "while true; do date >> /reports/heartbeat.log; sleep 10; done"]
+            volumeMounts:
+              - name: reports
+                mountPath: /reports
+        volumes:
+          - name: reports
+            persistentVolumeClaim:
+              claimName: reports-pvc
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: batch-runner
+        namespace: lab-09-reports
+      spec:
+        replicas: 1
+        selector:
+          matchLabels:
+            app: batch-runner
+        template:
+          metadata:
+            labels:
+              app: batch-runner
+          spec:
+            containers:
+              - name: runner
+                image: busybox:1.36
+                command:
+                  - sh
+                  - -c
+                  - |
+                    echo "batch-runner starting"
+                    if [ -z "$REPORT_BUCKET" ]; then
+                      echo "FATAL code=RB-417: REPORT_BUCKET is not set, refusing to start" >&2
+                      exit 3
+                    fi
+                    echo "writing reports to $REPORT_BUCKET"
+                    exec sleep 86400
+objectives:
+  - id: "pvc-bound"
+    description: "PVC 'reports-pvc' in 'lab-09-reports' is Bound using storageClassName 'standard'"
+    check:
+      type: "pvc_bound"
+      params:
+        name: "reports-pvc"
+        namespace: "lab-09-reports"
+        storage_class: "standard"
+  - id: "writer-running"
+    description: "Pod 'report-writer' is Running in 'lab-09-reports'"
+    check:
+      type: "pod_running"
+      params:
+        name: "report-writer"
+        namespace: "lab-09-reports"
+  - id: "crash-code-recorded"
+    description: "ConfigMap 'incident-notes' records the crash code under key crash_code"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "incident-notes"
+        namespace: "lab-09-reports"
+        path: "data.crash_code"
+        expected: "RB-417"
+  - id: "runner-ready"
+    description: "Deployment 'batch-runner' has 1/1 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "batch-runner"
+        namespace: "lab-09-reports"
+        replicas: 1
+hints:
+  - tier: 1
+    text: "`kubectl -n lab-09-reports describe pvc reports-pvc` and `kubectl get storageclass`: does the class the claim asks for exist? For the crash, a restarting container's useful output is usually in its *previous* instance."
+  - tier: 2
+    text: "A PVC's `storageClassName` cannot be edited: export it, fix the class, delete and re-create it. Read the crash with `kubectl -n lab-09-reports logs deploy/batch-runner --previous`, and fix it with `kubectl set env`."
+  - tier: 3
+    text: |
+      ```bash
+      kubectl -n lab-09-reports get pvc reports-pvc -o yaml > /tmp/pvc.yaml
+      kubectl -n lab-09-reports delete pvc reports-pvc
+      # edit /tmp/pvc.yaml: storageClassName: standard (drop status, uid, resourceVersion), then:
+      kubectl apply -f /tmp/pvc.yaml
+      kubectl -n lab-09-reports logs deploy/batch-runner --previous     # FATAL code=RB-417 ...
+      kubectl -n lab-09-reports create configmap incident-notes --from-literal=crash_code=RB-417
+      kubectl -n lab-09-reports set env deploy/batch-runner REPORT_BUCKET=nebula-reports
+      ```
+solution_md: |
+  ### Two classic "it never started" failures
+  **Pending Pod, Pending PVC.** `describe pvc` shows `storageclass.storage.k8s.io "standrad" not found`. The claim's
+  class is immutable, so you re-create the claim with `storageClassName: standard`. `standard` (local-path) uses
+  `WaitForFirstConsumer`, so the claim binds only once `report-writer` is scheduled, and the waiting Pod picks the new
+  claim up by name automatically.
+
+  **CrashLoopBackOff.** The current container is often just "starting"; the reason is in the previous instance:
+  `kubectl logs ... --previous`. Here it prints `code=RB-417` and names the missing `REPORT_BUCKET` variable.
+  `kubectl set env deploy/batch-runner REPORT_BUCKET=nebula-reports` changes the Pod template, so the Deployment rolls
+  out a fixed Pod. Fix the owner (the Deployment), never the crashing Pod itself.
+solution_script: |
+  K="kubectl --context kind-cka -n lab-09-reports"
+  for i in $(seq 1 20); do
+    $K logs deploy/batch-runner --previous 2>/dev/null | grep -q "RB-417" && break
+    sleep 3
+  done
+  CODE=$($K logs deploy/batch-runner --previous 2>/dev/null | sed -n 's/.*code=\([A-Z0-9-]*\).*/\1/p' | head -1)
+  test "$CODE" = "RB-417"
+  $K delete pvc reports-pvc --wait=true
+  cat <<EOF | $K apply -f -
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: reports-pvc
+  spec:
+    storageClassName: standard
+    accessModes: ["ReadWriteOnce"]
+    resources:
+      requests:
+        storage: 1Gi
+  EOF
+  $K create configmap incident-notes --from-literal=crash_code="$CODE"
+  $K set env deploy/batch-runner REPORT_BUCKET=nebula-reports
+selftest_timeout: 180

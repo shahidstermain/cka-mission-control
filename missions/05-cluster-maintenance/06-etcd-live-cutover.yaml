@@ -1,0 +1,151 @@
+id: "05-etcd-live-cutover"
+chapter: 5
+chapter_title: "Cluster Maintenance"
+order: 5
+title: "Live etcd Disaster-Recovery Cutover"
+learn: "docs/learn/05-cluster-maintenance.md"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 14
+xp: 340
+story: |
+  Incident! ConfigMap `ledger-marker` in `lab-05-cutover` (it records `epoch: before-incident`) was deleted right after
+  the last backup, `/var/backups/etcd/cutover.db` on `cka-control-plane`. Roll the whole cluster back to that backup:
+  1. Restore the snapshot with `etcdutl` into a NEW data directory `/var/lib/etcd-from-backup` (never restore over
+     the live `/var/lib/etcd`). Bump the revision so running controllers do not see time go backwards
+     (`--bump-revision 1000000000 --mark-compacted`).
+  2. Switch the running etcd static Pod to the restored data by changing the `etcd-data` hostPath in
+     `/etc/kubernetes/manifests/etcd.yaml` to `/var/lib/etcd-from-backup`.
+  3. Wait for etcd and the API server to come back and confirm `ledger-marker` is back.
+grading_note: "The API server drops out for 30-90 seconds while etcd restarts on the restored data; that is expected."
+namespace: "lab-05-cutover"
+setup:
+  namespaces: ["lab-05-cutover"]
+  node_actions:
+    - node: "cka-control-plane"
+      command: |
+        set -e
+        M=/etc/kubernetes/manifests/etcd.yaml
+        if grep -q 'path: /var/lib/etcd-from-backup$' "$M"; then
+          echo "etcd still serves from /var/lib/etcd-from-backup; run 'cka reset' to normalise it first" >&2
+          exit 1
+        fi
+        B=/root/cka-backup/05-etcd-cutover
+        mkdir -p "$B" /var/backups/etcd
+        [ -f "$B/etcd.yaml" ] || cp "$M" "$B/etcd.yaml"
+        rm -rf /var/lib/etcd-from-backup /var/backups/etcd/cutover.db
+        K="kubectl --kubeconfig /etc/kubernetes/admin.conf -n lab-05-cutover"
+        $K create configmap ledger-marker --from-literal=epoch=before-incident
+        etcdctl --endpoints=https://127.0.0.1:2379 \
+          --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+          --cert=/etc/kubernetes/pki/etcd/server.crt \
+          --key=/etc/kubernetes/pki/etcd/server.key \
+          snapshot save /var/backups/etcd/cutover.db >/dev/null
+        $K delete configmap ledger-marker
+      cleanup_command: |
+        B=/root/cka-backup/05-etcd-cutover
+        M=/etc/kubernetes/manifests/etcd.yaml
+        NEW=/var/lib/etcd-from-backup
+        [ -d "$B" ] || [ -d "$NEW" ] || exit 0
+        rm -f /var/backups/etcd/cutover.db
+        restart=0
+        BEFORE=$(crictl ps --name '^etcd$' --state running -q 2>/dev/null | head -1)
+        if grep -q "path: $NEW\$" "$M" && [ -d "$NEW" ]; then
+          # etcd serves from the restored dir: rename it to the canonical path (the running
+          # container's bind mount follows the rename), then point the manifest back.
+          rm -rf /var/lib/etcd.pre-cutover
+          mv /var/lib/etcd /var/lib/etcd.pre-cutover
+          mv "$NEW" /var/lib/etcd
+          sed -i "s#path: $NEW\$#path: /var/lib/etcd#" "$M"
+          restart=1
+        fi
+        if [ -f "$B/etcd.yaml" ] && ! cmp -s "$B/etcd.yaml" "$M"; then
+          cp "$B/etcd.yaml" "$M"
+          restart=1
+        fi
+        if [ "$restart" = 1 ]; then
+          # One deadline for both waits keeps the whole cleanup under the runner's 90s limit.
+          END=$(( $(date +%s) + 70 ))
+          while [ "$(date +%s)" -lt "$END" ]; do
+            NOW=$(crictl ps --name '^etcd$' --state running -q 2>/dev/null | head -1)
+            [ -n "$NOW" ] && [ "$NOW" != "$BEFORE" ] && break
+            sleep 1
+          done
+          ok=0; while [ "$(date +%s)" -lt "$END" ]; do if curl -sk -m 2 https://127.0.0.1:6443/readyz | grep -qx ok; then ok=$((ok+1)); [ "$ok" -ge 3 ] && break; else ok=0; fi; sleep 2; done
+        fi
+        if curl -sk -m 2 https://127.0.0.1:6443/readyz | grep -qx ok; then
+          rm -rf /var/lib/etcd.pre-cutover "$B"
+          grep -q "path: $NEW\$" "$M" || rm -rf "$NEW"
+        fi
+        exit 0
+objectives:
+  - id: "restored-data"
+    description: "Restored etcd data exists at /var/lib/etcd-from-backup/member/snap/db"
+    check:
+      type: "file_exists_on_node"
+      params:
+        node: "cka-control-plane"
+        path: "/var/lib/etcd-from-backup/member/snap/db"
+        min_bytes: 50000
+  - id: "manifest-cutover"
+    description: "The etcd static Pod's etcd-data hostPath is /var/lib/etcd-from-backup"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-control-plane"
+        command: "grep -A1 -- '- hostPath:' /etc/kubernetes/manifests/etcd.yaml"
+        expected_contains: "path: /var/lib/etcd-from-backup"
+  - id: "etcd-running"
+    description: "Static Pod etcd-cka-control-plane is Running"
+    check:
+      type: "pod_running"
+      params:
+        name: "etcd-cka-control-plane"
+        namespace: "kube-system"
+  - id: "marker-restored"
+    description: "ConfigMap 'ledger-marker' is back with epoch=before-incident"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "ledger-marker"
+        namespace: "lab-05-cutover"
+        path: "data.epoch"
+        expected: "before-incident"
+hints:
+  - tier: 1
+    text: "Work on the node (`podman exec -it cka-control-plane bash`). `etcdutl snapshot restore --help` lists the flags. Restoring only writes files: etcd keeps serving the old data until its manifest points at the new directory."
+  - tier: 2
+    text: "In `etcd.yaml`, change only the `hostPath.path` of the volume named `etcd-data`. The container still mounts it at `/var/lib/etcd`, so `--data-dir` stays the same. The kubelet restarts etcd on its own when the file changes; then wait for `kubectl get --raw /readyz`."
+  - tier: 3
+    text: |
+      ```bash
+      podman exec -it cka-control-plane bash
+      etcdutl snapshot status /var/backups/etcd/cutover.db -w table
+      etcdutl snapshot restore /var/backups/etcd/cutover.db --data-dir /var/lib/etcd-from-backup \
+        --bump-revision 1000000000 --mark-compacted
+      sed -i 's#path: /var/lib/etcd$#path: /var/lib/etcd-from-backup#' /etc/kubernetes/manifests/etcd.yaml
+      exit
+      kubectl get --raw /readyz       # repeat until ok
+      kubectl -n lab-05-cutover get configmap ledger-marker -o yaml
+      ```
+solution_md: |
+  ### A real restore is two steps: rebuild the data, then cut over
+  1. `etcdutl snapshot restore` builds a brand-new data directory (a new single-member cluster) from the snapshot
+     file. It is offline: no endpoints or certificates needed. Always target a new directory so you can roll back.
+  2. The cutover is the manifest edit. Change `volumes[name=etcd-data].hostPath.path`; the container-side mount and
+     `--data-dir` stay `/var/lib/etcd`. The kubelet restarts the etcd static Pod and the API server reconnects.
+  - **Revision bump.** After a restore, etcd's revision would jump backwards and informers holding newer
+    resourceVersions could miss changes. `--bump-revision` plus `--mark-compacted` moves the revision forward and
+    forces watchers to re-list, so no control-plane restart is needed.
+  - For a multi-member cluster you would also pass `--name`, `--initial-cluster` and
+    `--initial-advertise-peer-urls` matching the etcd manifest, and restore every member from the same snapshot.
+  - Everything written after the snapshot is gone: that is the trade-off of a restore.
+solution_script: |
+  podman exec cka-control-plane sh -c "etcdutl snapshot restore /var/backups/etcd/cutover.db --data-dir /var/lib/etcd-from-backup --bump-revision 1000000000 --mark-compacted >/dev/null 2>&1 && sed -i 's#path: /var/lib/etcd\$#path: /var/lib/etcd-from-backup#' /etc/kubernetes/manifests/etcd.yaml"
+  sleep 10
+  for i in $(seq 1 60); do
+    kubectl --context kind-cka -n lab-05-cutover get configmap ledger-marker >/dev/null 2>&1 && break
+    sleep 3
+  done
+selftest_timeout: 300

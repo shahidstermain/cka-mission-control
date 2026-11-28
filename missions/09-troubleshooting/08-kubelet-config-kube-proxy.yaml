@@ -1,0 +1,164 @@
+id: "09-kubelet-config-kube-proxy"
+chapter: 9
+chapter_title: "Troubleshooting"
+order: 8
+title: "Worker Kubelet Config & kube-proxy Outage"
+learn: "docs/learn/09-troubleshooting.md"
+cka_domain: "Troubleshooting"
+difficulty: "advanced"
+par_minutes: 14
+xp: 320
+story: |
+  A configuration-management run touched the nodes and two things broke:
+  1. `cka-worker2` went `NotReady`. Its kubelet service keeps restarting even though nobody stopped it. Find the
+     reason in the kubelet's own logs (`journalctl -u kubelet` on the node), repair the kubelet configuration file
+     the service loads, and get `cka-worker2` back to Ready.
+  2. The `kube-proxy` DaemonSet in `kube-system` is no longer fully ready. Find out why its new Pods cannot start and
+     roll it back to a working image (the official `registry.k8s.io/kube-proxy` image for the cluster's version), so
+     all of its Pods are Ready on all 3 nodes.
+  Leave Deployment `edge-api` in `lab-09-nodes` running 2/2 on `cka-worker2`.
+namespace: "lab-09-nodes"
+setup:
+  namespaces: ["lab-09-nodes"]
+  node_actions:
+    - node: "cka-worker2"
+      command: |
+        set -e
+        B=/root/cka-backup/09-kubelet-config
+        mkdir -p "$B"
+        [ -f "$B/config.yaml" ] || cp /var/lib/kubelet/config.yaml "$B/config.yaml"
+        sed -i 's#^\([[:space:]]*clientCAFile:\) /etc/kubernetes/pki/ca.crt$#\1 /etc/kubernetes/pki/cluster-ca.crt#' /var/lib/kubelet/config.yaml
+        grep -q 'cluster-ca.crt' /var/lib/kubelet/config.yaml
+        systemctl restart kubelet || true
+      cleanup_command: |
+        B=/root/cka-backup/09-kubelet-config
+        [ -d "$B" ] || exit 0
+        if grep -q 'cluster-ca.crt' /var/lib/kubelet/config.yaml && [ -f "$B/config.yaml" ]; then
+          cp "$B/config.yaml" /var/lib/kubelet/config.yaml
+          systemctl restart kubelet
+        fi
+        rm -rf "$B"
+        exit 0
+    - node: "cka-control-plane"
+      command: |
+        set -e
+        K="kubectl --kubeconfig /etc/kubernetes/admin.conf -n kube-system"
+        B=/root/cka-backup/09-kube-proxy
+        mkdir -p "$B"
+        if [ ! -s "$B/image" ]; then
+          IMG=$($K get ds kube-proxy -o jsonpath='{.spec.template.spec.containers[0].image}')
+          test -n "$IMG"
+          echo "$IMG" > "$B/image"
+        fi
+        $K set image ds/kube-proxy kube-proxy="$(cat "$B/image")-nebula"
+      cleanup_command: |
+        B=/root/cka-backup/09-kube-proxy
+        [ -s "$B/image" ] || { rm -rf "$B"; exit 0; }
+        K="kubectl --kubeconfig /etc/kubernetes/admin.conf -n kube-system"
+        CUR=$($K get ds kube-proxy -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null) || exit 0
+        if [ "$CUR" != "$(cat "$B/image")" ]; then
+          $K set image ds/kube-proxy kube-proxy="$(cat "$B/image")" || exit 0
+          $K rollout status ds/kube-proxy --timeout=60s || true
+        fi
+        rm -rf "$B"
+        exit 0
+  manifests:
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: edge-api
+        namespace: lab-09-nodes
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app: edge-api
+        template:
+          metadata:
+            labels:
+              app: edge-api
+          spec:
+            nodeSelector:
+              kubernetes.io/hostname: cka-worker2
+            containers:
+              - name: api
+                image: nginx:1.27-alpine
+objectives:
+  - id: "kubelet-active"
+    description: "The kubelet service on cka-worker2 is active (not crash-looping)"
+    check:
+      type: "node_command"
+      params:
+        node: "cka-worker2"
+        command: "sleep 3; systemctl is-active kubelet"
+        expected_contains: "active"
+  - id: "worker2-ready"
+    description: "Node cka-worker2 is Ready"
+    check:
+      type: "node_state"
+      params:
+        node: "cka-worker2"
+        require_ready: true
+  - id: "kube-proxy-image"
+    description: "DaemonSet kube-proxy runs an official registry.k8s.io/kube-proxy:vX.Y.Z image"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "daemonset"
+        name: "kube-proxy"
+        namespace: "kube-system"
+        path: "spec.template.spec.containers[0].image"
+        mode: "regex"
+        expected: "registry\\.k8s\\.io/kube-proxy:v[0-9]+\\.[0-9]+\\.[0-9]+"
+  - id: "kube-proxy-ready"
+    description: "DaemonSet kube-proxy is Ready on all 3 nodes"
+    check:
+      type: "daemonset_ready"
+      params:
+        name: "kube-proxy"
+        namespace: "kube-system"
+        min_desired: 3
+  - id: "edge-api-ready"
+    description: "Deployment 'edge-api' in 'lab-09-nodes' has 2/2 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "edge-api"
+        namespace: "lab-09-nodes"
+        replicas: 2
+hints:
+  - tier: 1
+    text: "On the worker: `systemctl status kubelet` then `journalctl -u kubelet --no-pager | tail -30`. The last error before each restart names a file. For kube-proxy: `kubectl -n kube-system get pods -l k8s-app=kube-proxy` and `describe` the one that is not Running."
+  - tier: 2
+    text: "The kubelet's config file is `/var/lib/kubelet/config.yaml` (see `--config` in `systemctl cat kubelet`). Compare the CA path it references with what exists under `/etc/kubernetes/pki/`. For kube-proxy, `kubectl rollout history ds/kube-proxy -n kube-system` and `kubectl rollout undo` are your friends, or `kubectl set image` with the version from `kubectl version`."
+  - tier: 3
+    text: |
+      ```bash
+      podman exec -it cka-worker2 bash
+      journalctl -u kubelet --no-pager | grep -i 'client-ca\|clientCA\|no such file' | tail -3
+      ls /etc/kubernetes/pki/
+      sed -i 's#/etc/kubernetes/pki/cluster-ca.crt#/etc/kubernetes/pki/ca.crt#' /var/lib/kubelet/config.yaml
+      systemctl restart kubelet && exit
+      kubectl -n kube-system rollout undo ds/kube-proxy
+      kubectl -n kube-system rollout status ds/kube-proxy
+      kubectl get nodes
+      ```
+solution_md: |
+  ### The kubelet is a systemd service; kube-proxy is a DaemonSet
+  - **Kubelet crash loop.** systemd keeps restarting the kubelet, so `systemctl status` flips between `activating`
+    and `failed`, and the node goes NotReady after the node-monitor grace period. `journalctl -u kubelet` shows the
+    kubelet refusing to start because `clientCAFile` in `/var/lib/kubelet/config.yaml` points at a file that does
+    not exist. The kubelet uses that CA to authenticate callers of its own API (`kubectl logs/exec` go through it).
+    Fix the path, `systemctl restart kubelet`, and the node returns to Ready.
+  - **kube-proxy.** The DaemonSet template was changed to a tag that does not exist, so the rolling update produced
+    a Pod stuck in `ErrImagePull`/`ImagePullBackOff` and halted (maxUnavailable 1). `kubectl rollout undo` (or
+    `set image` with the version from `kubectl version`) restores it. Without kube-proxy on a node, that node's
+    Service rules stop being updated.
+solution_script: |
+  podman exec cka-worker2 sh -c "sed -i 's#/etc/kubernetes/pki/cluster-ca.crt#/etc/kubernetes/pki/ca.crt#' /var/lib/kubelet/config.yaml && systemctl restart kubelet"
+  K="kubectl --context kind-cka -n kube-system"
+  VER=$(kubectl --context kind-cka version -o json | sed -n 's/.*"gitVersion": *"\(v[0-9.]*\)".*/\1/p' | tail -1)
+  $K set image ds/kube-proxy kube-proxy="registry.k8s.io/kube-proxy:${VER}"
+  $K rollout status ds/kube-proxy --timeout=180s || true
+selftest_timeout: 300

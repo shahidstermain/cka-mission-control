@@ -16,6 +16,7 @@ from .k8s import (
     is_cluster_reachable,
     run_kubectl,
     run_kubectl_json,
+    wait_for_api_ready,
 )
 from .gating import Gate
 from .loader import get_mission_by_id, load_missions
@@ -107,6 +108,8 @@ class LabRunner:
         for node in NODES:
             exec_node(node, "systemctl is-active --quiet kubelet || systemctl restart kubelet", check=False)
         exec_node("cka-control-plane", INSTALL_ETCD_TOOLS, check=False)
+        if not wait_for_api_ready():
+            log("Warning: the API server is not reporting ready yet; continuing anyway.")
 
         log("Uncordoning nodes, removing lab taints and labels...")
         for n in run_kubectl_json(["get", "nodes"]).get("items", []):

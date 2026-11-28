@@ -1,0 +1,341 @@
+id: "08-operator-reconcile"
+chapter: 8
+chapter_title: "Networking"
+order: 6
+title: "Operator Pattern: CRD + Reconciling Controller"
+learn: "docs/learn/08-networking.md"
+cka_domain: "Cluster Architecture, Installation & Configuration"
+difficulty: "advanced"
+par_minutes: 14
+xp: 300
+story: |
+  The platform team shipped a tiny operator in `lab-08-operator`: Deployment `beacon-operator` (scaled to 0) watches
+  `Beacon` objects and, for each one, writes a ConfigMap `<name>-beacon` holding `spec.message` and then marks the
+  Beacon `status.phase: Ready`. Nobody installed its API or gave it permissions yet. Make it work:
+  1. Create CustomResourceDefinition `beacons.ops.nebula.io`: group `ops.nebula.io`, version `v1` (served and stored),
+     kind `Beacon`, plural `beacons`, Namespaced. Its schema has `spec.message` (string, required) and a `status`
+     object with string fields `phase` and `configMap`. Enable the `status` subresource (the operator writes to
+     `/status`).
+  2. ServiceAccount `beacon-operator` already has a Role for ConfigMaps. Also let it `get`, `list` and `watch`
+     `beacons` and `patch` `beacons/status` in `lab-08-operator`.
+  3. Scale `beacon-operator` to 1 replica and check its logs.
+  4. Create Beacon `aurora` in `lab-08-operator` with `spec.message: hello from aurora`, and confirm the operator
+     reconciled it.
+namespace: "lab-08-operator"
+cluster_resources:
+  - kind: "crd"
+    name: "beacons.ops.nebula.io"
+setup:
+  namespaces: ["lab-08-operator"]
+  manifests:
+    - |
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: beacon-operator
+        namespace: lab-08-operator
+    - |
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: beacon-operator-configmaps
+        namespace: lab-08-operator
+      rules:
+        - apiGroups: [""]
+          resources: ["configmaps"]
+          verbs: ["get", "list", "create", "update", "patch"]
+    - |
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: beacon-operator-configmaps
+        namespace: lab-08-operator
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: beacon-operator-configmaps
+      subjects:
+        - kind: ServiceAccount
+          name: beacon-operator
+          namespace: lab-08-operator
+    - |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: beacon-operator-code
+        namespace: lab-08-operator
+      data:
+        controller.py: |
+          """Minimal Beacon reconciler: Beacon -> ConfigMap '<name>-beacon', then status.phase=Ready."""
+          import json
+          import ssl
+          import time
+          import urllib.error
+          import urllib.request
+
+          SA = "/var/run/secrets/kubernetes.io/serviceaccount"
+          API = "https://kubernetes.default.svc"
+          NS = open(f"{SA}/namespace").read().strip()
+          CTX = ssl.create_default_context(cafile=f"{SA}/ca.crt")
+
+
+          def call(method, path, body=None, ctype="application/json"):
+              token = open(f"{SA}/token").read().strip()
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(API + path, data=data, method=method)
+              req.add_header("Authorization", "Bearer " + token)
+              req.add_header("Accept", "application/json")
+              if data is not None:
+                  req.add_header("Content-Type", ctype)
+              with urllib.request.urlopen(req, context=CTX, timeout=10) as resp:
+                  return json.loads(resp.read() or b"{}")
+
+
+          def reconcile(beacon):
+              meta = beacon["metadata"]
+              name = meta["name"]
+              cm_name = f"{name}-beacon"
+              message = (beacon.get("spec") or {}).get("message", "")
+              cm = {
+                  "apiVersion": "v1",
+                  "kind": "ConfigMap",
+                  "metadata": {
+                      "name": cm_name,
+                      "namespace": NS,
+                      "labels": {"ops.nebula.io/beacon": name},
+                      "ownerReferences": [
+                          {"apiVersion": "ops.nebula.io/v1", "kind": "Beacon", "name": name, "uid": meta["uid"]}
+                      ],
+                  },
+                  "data": {"message": message},
+              }
+              call(
+                  "PATCH",
+                  f"/api/v1/namespaces/{NS}/configmaps/{cm_name}?fieldManager=beacon-operator&force=true",
+                  cm,
+                  "application/apply-patch+yaml",
+              )
+              status = {"status": {"phase": "Ready", "configMap": cm_name}}
+              call(
+                  "PATCH",
+                  f"/apis/ops.nebula.io/v1/namespaces/{NS}/beacons/{name}/status",
+                  status,
+                  "application/merge-patch+json",
+              )
+              print(f"reconciled beacon/{name} -> configmap/{cm_name}", flush=True)
+
+
+          def explain(err):
+              if err.code == 404:
+                  return "404 Not Found (is the CRD installed, with the status subresource enabled?)"
+              if err.code == 403:
+                  return "403 Forbidden (does the ServiceAccount have RBAC for this?)"
+              return f"HTTP {err.code}"
+
+
+          print(f"beacon-operator watching namespace {NS}", flush=True)
+          while True:
+              try:
+                  items = call("GET", f"/apis/ops.nebula.io/v1/namespaces/{NS}/beacons").get("items", [])
+                  for beacon in items:
+                      try:
+                          reconcile(beacon)
+                      except urllib.error.HTTPError as err:
+                          print(f"reconcile {beacon['metadata']['name']} failed: {explain(err)}", flush=True)
+              except urllib.error.HTTPError as err:
+                  print(f"list beacons failed: {explain(err)}", flush=True)
+              except Exception as err:  # keep the loop alive on transient API errors
+                  print(f"error: {err}", flush=True)
+              time.sleep(5)
+    - |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: beacon-operator
+        namespace: lab-08-operator
+      spec:
+        replicas: 0
+        selector:
+          matchLabels:
+            app: beacon-operator
+        template:
+          metadata:
+            labels:
+              app: beacon-operator
+          spec:
+            serviceAccountName: beacon-operator
+            containers:
+              - name: controller
+                image: python:3.12-alpine
+                command: ["python3", "-u", "/app/controller.py"]
+                volumeMounts:
+                  - name: code
+                    mountPath: /app
+            volumes:
+              - name: code
+                configMap:
+                  name: beacon-operator-code
+objectives:
+  - id: "crd-installed"
+    description: "CRD 'beacons.ops.nebula.io' exists"
+    check:
+      type: "resource_exists"
+      params:
+        kind: "crd"
+        name: "beacons.ops.nebula.io"
+  - id: "crd-namespaced"
+    description: "The Beacon API is Namespaced"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "crd"
+        name: "beacons.ops.nebula.io"
+        path: "spec.scope"
+        expected: "Namespaced"
+  - id: "operator-can-watch"
+    description: "ServiceAccount beacon-operator CAN watch beacons in 'lab-08-operator'"
+    check:
+      type: "rbac_can_i"
+      params:
+        verb: "watch"
+        resource: "beacons.ops.nebula.io"
+        namespace: "lab-08-operator"
+        as_user: "system:serviceaccount:lab-08-operator:beacon-operator"
+        expected: "yes"
+  - id: "operator-running"
+    description: "Deployment 'beacon-operator' has 1/1 ready replicas"
+    check:
+      type: "deployment_state"
+      params:
+        name: "beacon-operator"
+        namespace: "lab-08-operator"
+        replicas: 1
+  - id: "beacon-ready"
+    description: "Beacon 'aurora' reports status.phase Ready (written by the operator)"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "beacons.ops.nebula.io"
+        name: "aurora"
+        namespace: "lab-08-operator"
+        path: "status.phase"
+        expected: "Ready"
+  - id: "configmap-reconciled"
+    description: "ConfigMap 'aurora-beacon' holds message 'hello from aurora'"
+    check:
+      type: "jsonpath_equals"
+      params:
+        kind: "configmap"
+        name: "aurora-beacon"
+        namespace: "lab-08-operator"
+        path: "data.message"
+        expected: "hello from aurora"
+hints:
+  - tier: 1
+    text: "Scale the operator first and read `kubectl -n lab-08-operator logs deploy/beacon-operator`: its errors tell you what is missing (404 means no API yet, 403 means no RBAC). `kubectl explain customresourcedefinition.spec` shows the CRD layout."
+  - tier: 2
+    text: "The CRD needs `versions[0].subresources.status: {}` and an `openAPIV3Schema` with `spec.properties.message` and `status.properties.{phase,configMap}`. RBAC: a Role on apiGroup `ops.nebula.io` for `beacons` (get/list/watch) and `beacons/status` (patch), bound to the ServiceAccount."
+  - tier: 3
+    text: |
+      ```bash
+      # CRD: group ops.nebula.io, names {kind: Beacon, plural: beacons, singular: beacon}, scope: Namespaced,
+      #   versions: [{name: v1, served: true, storage: true, subresources: {status: {}},
+      #     schema: {openAPIV3Schema: {type: object, properties: {
+      #       spec: {type: object, required: [message], properties: {message: {type: string}}},
+      #       status: {type: object, properties: {phase: {type: string}, configMap: {type: string}}}}}}}]
+      kubectl -n lab-08-operator create role beacon-reader --verb=get,list,watch --resource=beacons.ops.nebula.io
+      kubectl -n lab-08-operator create role beacon-status --verb=patch --resource=beacons.ops.nebula.io/status
+      kubectl -n lab-08-operator create rolebinding beacon-reader --role=beacon-reader --serviceaccount=lab-08-operator:beacon-operator
+      kubectl -n lab-08-operator create rolebinding beacon-status --role=beacon-status --serviceaccount=lab-08-operator:beacon-operator
+      kubectl -n lab-08-operator scale deploy beacon-operator --replicas=1
+      # Beacon aurora: apiVersion ops.nebula.io/v1, kind Beacon, spec.message "hello from aurora"
+      ```
+solution_md: |
+  ### An operator is a CRD plus a control loop
+  - The **CRD** teaches the API server a new type. `subresources.status` splits writes: `spec` is the user's desired
+    state, `status` is written by the controller through `/status`, and a `PATCH .../status` returns 404 until the
+    subresource is enabled.
+  - The **controller** is an ordinary Deployment. It lists or watches the custom objects, makes the world match
+    (`aurora` -> ConfigMap `aurora-beacon`), and reports back in `status`. Its ownerReference means deleting the
+    Beacon garbage-collects the ConfigMap.
+  - **RBAC for custom resources** uses the API group (`ops.nebula.io`) and the plural, with `beacons/status` as a
+    separate resource. Operator logs saying 403 or 404 are the fastest way to see which piece is missing.
+  - Real operators (cert-manager, Prometheus, etcd) follow exactly this pattern, usually installed with Helm and
+    using watches and work queues rather than polling.
+solution_script: |
+  K="kubectl --context kind-cka"
+  cat <<EOF | $K apply -f -
+  apiVersion: apiextensions.k8s.io/v1
+  kind: CustomResourceDefinition
+  metadata:
+    name: beacons.ops.nebula.io
+  spec:
+    group: ops.nebula.io
+    scope: Namespaced
+    names:
+      kind: Beacon
+      plural: beacons
+      singular: beacon
+    versions:
+      - name: v1
+        served: true
+        storage: true
+        subresources:
+          status: {}
+        schema:
+          openAPIV3Schema:
+            type: object
+            properties:
+              spec:
+                type: object
+                required: ["message"]
+                properties:
+                  message:
+                    type: string
+              status:
+                type: object
+                properties:
+                  phase:
+                    type: string
+                  configMap:
+                    type: string
+  EOF
+  $K wait --for=condition=Established crd/beacons.ops.nebula.io --timeout=60s
+  cat <<EOF | $K apply -f -
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: Role
+  metadata:
+    name: beacon-operator-beacons
+    namespace: lab-08-operator
+  rules:
+    - apiGroups: ["ops.nebula.io"]
+      resources: ["beacons"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["ops.nebula.io"]
+      resources: ["beacons/status"]
+      verbs: ["patch"]
+  ---
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: RoleBinding
+  metadata:
+    name: beacon-operator-beacons
+    namespace: lab-08-operator
+  roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: Role
+    name: beacon-operator-beacons
+  subjects:
+    - kind: ServiceAccount
+      name: beacon-operator
+      namespace: lab-08-operator
+  ---
+  apiVersion: ops.nebula.io/v1
+  kind: Beacon
+  metadata:
+    name: aurora
+    namespace: lab-08-operator
+  spec:
+    message: hello from aurora
+  EOF
+  $K -n lab-08-operator scale deploy beacon-operator --replicas=1
+selftest_timeout: 240

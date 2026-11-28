@@ -1,7 +1,7 @@
 id: "06-checkpoint-security"
 chapter: 6
 chapter_title: "Security"
-order: 6
+order: 8
 title: "Chapter 6 Checkpoint: Security Exam"
 learn: "docs/learn/06-security.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
