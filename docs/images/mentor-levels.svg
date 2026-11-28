@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="t d">
+  <title id="t">How the Mentor decides you are stuck</title>
+  <desc id="d">Four stuck levels, whichever of time versus par or failed checks is worse wins. Cruising: under 75 percent of par and fewer than 2 failed checks. Slowing down: 75 percent of par or 2 failed checks. Stuck: 125 percent of par or 4 failed checks, the free Tier 1 nudge is shown. Really stuck: 200 percent of par or 6 failed checks, the Mentor reminds you that Tier 2 costs 10 percent XP. Tier 2 and Tier 3 are never shown automatically.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .sub { fill: #94a3b8; font-size: 13px; }
+    .h { font-size: 17px; font-weight: 700; }
+    .k { font-size: 12px; fill: #94a3b8; letter-spacing: .5px; }
+    .v { font-size: 15px; font-weight: 700; }
+  </style>
+  <rect width="960" height="380" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="40" y="40" font-size="20" font-weight="700">How the Mentor knows you are stuck</text>
+  <text x="40" y="60" class="sub">It watches two signals. Whichever is worse decides the level.</text>
+
+  <!-- cards: x=40,270,500,730 w=190 -->
+  <!-- 0 -->
+  <rect x="40" y="84" width="190" height="212" rx="12" fill="#0f172a" stroke="#475569"/>
+  <rect x="40" y="84" width="190" height="8" rx="4" fill="#64748b"/>
+  <text x="56" y="122" class="h">Cruising</text>
+  <text x="56" y="148" class="k">TIME VS PAR</text><text x="56" y="168" class="v">under 75%</text>
+  <text x="56" y="192" class="k">FAILED CHECKS</text><text x="56" y="212" class="v">0 or 1</text>
+  <line x1="56" y1="226" x2="214" y2="226" stroke="#1e293b"/>
+  <text x="56" y="248" class="sub">Mentor gives:</text>
+  <text x="56" y="266" class="sub">focus, cluster message,</text>
+  <text x="56" y="283" class="sub">a guiding question</text>
+
+  <!-- 1 -->
+  <rect x="270" y="84" width="190" height="212" rx="12" fill="#0f172a" stroke="#eab308"/>
+  <rect x="270" y="84" width="190" height="8" rx="4" fill="#eab308"/>
+  <text x="286" y="122" class="h">Slowing down</text>
+  <text x="286" y="148" class="k">TIME VS PAR</text><text x="286" y="168" class="v">75% or more</text>
+  <text x="286" y="192" class="k">FAILED CHECKS</text><text x="286" y="212" class="v">2 or more</text>
+  <line x1="286" y1="226" x2="444" y2="226" stroke="#1e293b"/>
+  <text x="286" y="248" class="sub">Same help, plus the</text>
+  <text x="286" y="266" class="sub">debug ladder: observe,</text>
+  <text x="286" y="283" class="sub">hypothesize, change one</text>
+
+  <!-- 2 -->
+  <rect x="500" y="84" width="190" height="212" rx="12" fill="#0f172a" stroke="#fb923c"/>
+  <rect x="500" y="84" width="190" height="8" rx="4" fill="#fb923c"/>
+  <text x="516" y="122" class="h">Stuck</text>
+  <text x="516" y="148" class="k">TIME VS PAR</text><text x="516" y="168" class="v">125% or more</text>
+  <text x="516" y="192" class="k">FAILED CHECKS</text><text x="516" y="212" class="v">4 or more</text>
+  <line x1="516" y1="226" x2="674" y2="226" stroke="#1e293b"/>
+  <text x="516" y="248" class="sub" style="fill:#fdba74">Unlocks the free Tier 1</text>
+  <text x="516" y="266" class="sub" style="fill:#fdba74">nudge. No XP cost.</text>
+
+  <!-- 3 -->
+  <rect x="730" y="84" width="190" height="212" rx="12" fill="#0f172a" stroke="#f43f5e"/>
+  <rect x="730" y="84" width="190" height="8" rx="4" fill="#f43f5e"/>
+  <text x="746" y="122" class="h">Really stuck</text>
+  <text x="746" y="148" class="k">TIME VS PAR</text><text x="746" y="168" class="v">200% or more</text>
+  <text x="746" y="192" class="k">FAILED CHECKS</text><text x="746" y="212" class="v">6 or more</text>
+  <line x1="746" y1="226" x2="904" y2="226" stroke="#1e293b"/>
+  <text x="746" y="248" class="sub" style="fill:#fda4af">Reminds you Tier 2 is a</text>
+  <text x="746" y="266" class="sub" style="fill:#fda4af">fair trade (-10% XP).</text>
+
+  <rect x="40" y="316" width="880" height="42" rx="10" fill="#1e1b4b" stroke="#a78bfa"/>
+  <text x="480" y="342" text-anchor="middle" font-size="14" style="fill:#ddd6fe">The Mentor never shows Tier 2 or Tier 3 on its own. Those stay your choice. In Exam Mode it goes silent.</text>
+</svg>

@@ -15,6 +15,8 @@ import {
 import { fmtClock } from "../api";
 import type { CheckResult, MentorReport, MissionDetail } from "../types";
 import MentorCard from "./MentorCard";
+import MissionFlow, { type FlowStage } from "./MissionFlow";
+import XpLadder from "./XpLadder";
 
 interface Props {
   detail: MissionDetail;
@@ -37,6 +39,13 @@ const HINT_LABEL: Record<number, string> = {
   3: "Full solution · −25% XP",
 };
 
+/** Map the learner's current state onto the Start → Fix → Check → Level up loop. */
+function flowStage(detail: MissionDetail, checkResult: CheckResult | null, isActive: boolean): FlowStage {
+  if (checkResult?.passed) return 3;
+  if (!isActive) return detail.progress.completed ? 3 : 0;
+  return checkResult ? 2 : 1;
+}
+
 export default function MissionPanel(props: Props) {
   const { detail, checkResult, mentor, isActive, paused, elapsedSec, busy, errorMsg } = props;
   const m = detail.mission;
@@ -46,6 +55,7 @@ export default function MissionPanel(props: Props) {
 
   return (
     <main className="lg:col-span-5 p-5 overflow-y-auto max-h-[calc(100vh-61px)] space-y-5">
+      <MissionFlow stage={flowStage(detail, checkResult, isActive)} />
       <section
         className={`p-5 rounded-xl border space-y-3 ${
           m.exam_mode ? "bg-rose-950/20 border-rose-900/60" : "bg-slate-900 border-slate-800"
@@ -201,6 +211,7 @@ export default function MissionPanel(props: Props) {
             </span>
           )}
         </h3>
+        {!m.exam_mode && <XpLadder xp={m.xp} />}
         <div className="space-y-2">
           {m.hints.map((h) => (
             <div key={h.tier} className="p-3 rounded-lg bg-slate-950/70 border border-slate-800 text-xs">

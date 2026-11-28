@@ -1,5 +1,11 @@
 # Architecture
 
+## At a glance
+
+![What runs on your Mac: terminal, dashboard and grader on the host, and a Podman VM hosting a 3-node Kind cluster with Calico, Metrics Server, Gateway API CRDs and CoreDNS](images/cluster-architecture.svg)
+
+## Module map
+
 ```mermaid
 flowchart TB
     subgraph Host["Your machine"]
@@ -70,6 +76,8 @@ State columns: `active_started_at`, `paused_at`, `accumulated_seconds`. Pausing 
 The dashboard polls `/api/overview` and ticks locally between polls (frozen while paused), so the timer is correct without per-second requests.
 
 ## Verification philosophy
+
+![Two different kubectl commands lead to the same live cluster state, and cka check turns the API server's answers into pass or fail objectives](images/grading-flow.svg)
 
 Verifiers query **state**, never command history. They run `kubectl get … -o json` (or `auth can-i`, `helm status`, `podman exec` for node files) and compare. Messages are written for humans because the Mentor shows them verbatim. `connectivity_check` creates a short-lived pod with the requested labels to test real network policy behavior (Calico enforces).
 

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 250" width="960" height="250" role="img" aria-labelledby="t d">
+  <title id="t">Pause without losing anything</title>
+  <desc id="d">While running, the mission timer ticks and the cluster uses about 6 GB of RAM. Pause freezes the timer and hibernates the cluster and Podman VM, freeing the RAM. Resume continues to the second.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .sub { fill: #94a3b8; font-size: 13px; }
+    .h { font-size: 17px; font-weight: 700; }
+  </style>
+  <rect width="960" height="250" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="40" y="38" font-size="20" font-weight="700">Stop studying without losing your place</text>
+
+  <rect x="40" y="62" width="350" height="150" rx="12" fill="#0f172a" stroke="#4ade80"/>
+  <circle cx="68" cy="90" r="9" fill="#4ade80"/>
+  <text x="88" y="96" class="h">Running</text>
+  <text x="60" y="128" font-size="14">Mission timer is ticking</text>
+  <text x="60" y="152" font-size="14">Cluster and Podman VM are awake</text>
+  <text x="60" y="176" font-size="14">Uses about 6 GB of RAM</text>
+
+  <rect x="570" y="62" width="350" height="150" rx="12" fill="#0f172a" stroke="#38bdf8"/>
+  <rect x="590" y="81" width="5" height="18" rx="1.500" fill="#38bdf8"/><rect x="600" y="81" width="5" height="18" rx="1.500" fill="#38bdf8"/>
+  <text x="620" y="96" class="h">Paused</text>
+  <text x="590" y="128" font-size="14">Timer frozen to the second</text>
+  <text x="590" y="152" font-size="14">Pods and etcd state are saved</text>
+  <text x="590" y="176" font-size="14">0 GB of RAM in use</text>
+
+  <line x1="394" y1="108" x2="566" y2="108" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <text x="480" y="98" text-anchor="middle" class="mono" font-size="13" style="fill:#7dd3fc">cka pause</text>
+  <line x1="566" y1="168" x2="394" y2="168" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <text x="480" y="188" text-anchor="middle" class="mono" font-size="13" style="fill:#86efac">cka resume</text>
+
+  <text x="40" y="236" class="sub">The dashboard's "Pause &amp; Exit" button does the same thing.</text>
+</svg>

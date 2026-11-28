@@ -17,6 +17,8 @@ cka mentor            # CLI
 
 ## Stuck detection
 
+![Four stuck levels: Cruising, Slowing down, Stuck and Really stuck, with the time-versus-par and failed-check thresholds for each](images/mentor-levels.svg)
+
 Two signals, whichever is worse wins:
 
 | Level | Label | Time vs par | Failed `cka check` runs |
@@ -37,6 +39,8 @@ Elapsed time excludes paused time. The failed-check counter resets whenever you 
 | 3 | Reminds you that Tier 2 (-10% XP) is a fair trade for more lost time |
 
 The Mentor **never shows Tier 2 or Tier 3 content**. Those remain explicit, costed choices (`cka hint 2`).
+
+![What hints cost in XP and readiness credit, for a 200 XP example mission](images/hint-costs.svg)
 
 ## Exam Mode
 

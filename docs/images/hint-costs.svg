@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+  <title id="t">What hints cost in XP and in readiness</title>
+  <desc id="d">Example for a 200 XP mission. No hint and under par earns 240 XP at 100 percent readiness credit. Tier 1 nudge only and over par earns 200 XP at 100 percent. Tier 2 pattern under par earns 220 XP at 70 percent. Tier 2 over par earns 180 XP at 70 percent. Tier 3 full solution over par earns 150 XP at 40 percent.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .sub { fill: #94a3b8; font-size: 13px; }
+    .lab { font-size: 15px; }
+    .xp { font-size: 15px; font-weight: 700; }
+  </style>
+  <rect width="960" height="400" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="40" y="40" font-size="20" font-weight="700">Hints are a trade, not a cheat</text>
+  <text x="40" y="60" class="sub">Example: a mission worth 200 XP. Tier 1 is free. Tier 2 costs 10% and Tier 3 costs 25%. Finishing within par adds a 20% bonus.</text>
+
+  <text x="40" y="100" class="sub">WHAT YOU DID</text>
+  <text x="350" y="100" class="sub">XP EARNED</text>
+  <text x="800" y="100" class="sub">READINESS CREDIT</text>
+  <line x1="40" y1="110" x2="920" y2="110" stroke="#1e293b"/>
+
+  <!-- rows: scale 1.5 px per XP -->
+  <g>
+    <text x="40" y="148" class="lab">No hints, within par</text>
+    <rect x="350" y="130" width="360" height="26" rx="6" fill="#4ade80"/>
+    <text x="722" y="150" class="xp">240</text>
+    <rect x="800" y="130" width="110" height="26" rx="13" fill="#14532d" stroke="#4ade80"/><text x="855" y="148" text-anchor="middle" font-size="14" font-weight="700" style="fill:#bbf7d0">100%</text>
+
+    <text x="40" y="196" class="lab">Tier 1 nudge only, over par</text>
+    <rect x="350" y="178" width="300" height="26" rx="6" fill="#4ade80"/>
+    <text x="662" y="198" class="xp">200</text>
+    <rect x="800" y="178" width="110" height="26" rx="13" fill="#14532d" stroke="#4ade80"/><text x="855" y="196" text-anchor="middle" font-size="14" font-weight="700" style="fill:#bbf7d0">100%</text>
+
+    <text x="40" y="244" class="lab">Tier 2 pattern, within par</text>
+    <rect x="350" y="226" width="330" height="26" rx="6" fill="#facc15"/>
+    <text x="692" y="246" class="xp">220</text>
+    <rect x="800" y="226" width="110" height="26" rx="13" fill="#422006" stroke="#facc15"/><text x="855" y="244" text-anchor="middle" font-size="14" font-weight="700" style="fill:#fde68a">70%</text>
+
+    <text x="40" y="292" class="lab">Tier 2 pattern, over par</text>
+    <rect x="350" y="274" width="270" height="26" rx="6" fill="#facc15"/>
+    <text x="632" y="294" class="xp">180</text>
+    <rect x="800" y="274" width="110" height="26" rx="13" fill="#422006" stroke="#facc15"/><text x="855" y="292" text-anchor="middle" font-size="14" font-weight="700" style="fill:#fde68a">70%</text>
+
+    <text x="40" y="340" class="lab">Tier 3 full solution, over par</text>
+    <rect x="350" y="322" width="225" height="26" rx="6" fill="#f97316"/>
+    <text x="587" y="342" class="xp">150</text>
+    <rect x="800" y="322" width="110" height="26" rx="13" fill="#431407" stroke="#f97316"/><text x="855" y="340" text-anchor="middle" font-size="14" font-weight="700" style="fill:#fed7aa">40%</text>
+  </g>
+  <text x="40" y="382" class="sub">Readiness credit matters because the real exam has no hints. In Exam Mode, hints are locked.</text>
+</svg>

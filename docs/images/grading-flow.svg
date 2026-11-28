@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="t d">
+  <title id="t">How grading works: outcomes, not commands</title>
+  <desc id="d">Two different ways of fixing the same problem, an imperative kubectl command and applying a YAML file, both lead to the same live cluster state. The grader asks the API server questions such as is the pod running, does the service have endpoints, can the user do this. Each question becomes a pass or fail objective that makes up the score.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .sub { fill: #94a3b8; font-size: 12.5px; }
+    .h { font-size: 15px; font-weight: 700; }
+  </style>
+  <rect width="960" height="360" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="40" y="38" font-size="20" font-weight="700">The grader checks outcomes, not commands</text>
+  <text x="40" y="58" class="sub">Any valid way of fixing the problem passes.</text>
+
+  <!-- two solution paths -->
+  <rect x="40" y="90" width="230" height="64" rx="10" fill="#0f172a" stroke="#475569"/>
+  <text x="56" y="114" class="sub">Student A: imperative</text>
+  <text x="56" y="138" class="mono" font-size="13" style="fill:#67e8f9">kubectl run beacon ...</text>
+  <rect x="40" y="176" width="230" height="64" rx="10" fill="#0f172a" stroke="#475569"/>
+  <text x="56" y="200" class="sub">Student B: declarative</text>
+  <text x="56" y="224" class="mono" font-size="13" style="fill:#67e8f9">kubectl apply -f pod.yaml</text>
+  <text x="155" y="270" text-anchor="middle" class="sub">Different commands,</text>
+  <text x="155" y="288" text-anchor="middle" class="sub">same result</text>
+
+  <!-- state -->
+  <line x1="272" y1="122" x2="330" y2="172" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="272" y1="208" x2="330" y2="188" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="332" y="124" width="170" height="112" rx="14" fill="#082f49" stroke="#22d3ee"/>
+  <text x="417" y="168" text-anchor="middle" class="h" style="fill:#67e8f9">Live cluster</text>
+  <text x="417" y="190" text-anchor="middle" class="sub">Pod beacon is Running</text>
+  <text x="417" y="208" text-anchor="middle" class="sub">with label tier=edge</text>
+
+  <!-- verifier -->
+  <line x1="504" y1="180" x2="552" y2="180" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="554" y="84" width="366" height="214" rx="12" fill="#1e1b4b" stroke="#a78bfa"/>
+  <text x="572" y="112" class="h" style="fill:#ddd6fe">cka check asks the API server</text>
+
+  <circle cx="580" cy="140" r="9" fill="#4ade80"/><path d="M575.500 140 l3 3 l5.500 -6" stroke="#0b1220" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="600" y="145" font-size="14">Pod running with the right image?</text>
+  <circle cx="580" cy="172" r="9" fill="#4ade80"/><path d="M575.500 172 l3 3 l5.500 -6" stroke="#0b1220" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="600" y="177" font-size="14">Label tier=edge set?</text>
+  <circle cx="580" cy="204" r="9" fill="#f87171"/><path d="M576 200 l8 8 M584 200 l-8 8" stroke="#0b1220" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <text x="600" y="209" font-size="14">Service has 3 ready endpoints?</text>
+  <text x="600" y="227" class="sub">Your cluster says: found 0 endpoints</text>
+
+  <line x1="572" y1="244" x2="902" y2="244" stroke="#4c1d95"/>
+  <text x="572" y="266" font-size="14" font-weight="700">Score: 2 of 3 objectives</text>
+  <text x="572" y="284" class="sub">The pass mark and your XP follow this score.</text>
+
+  <text x="40" y="326" class="sub">Check types include pod_running, service_endpoints, rbac_can_i, connectivity_check, helm_release, hpa_state, node_state and more (16 in total).</text>
+</svg>

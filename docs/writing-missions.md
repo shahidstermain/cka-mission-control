@@ -4,6 +4,8 @@ A mission is one YAML file in `missions/<NN-chapter-slug>/<NN-mission-slug>.yaml
 
 ## Anatomy
 
+![Each part of a mission YAML file maps to a card the learner sees: header, story, objectives, hints, solution, and a script that cka selftest runs](images/mission-anatomy.svg)
+
 ```yaml
 id: "01-imperative-launchpad"      # kebab-case, globally unique
 chapter: 1

@@ -8,6 +8,8 @@ curl -fsSL https://raw.githubusercontent.com/shahidstermain/cka-mission-control/
 
 That command installs Homebrew (if needed), Podman, Kind, kubectl, Helm, Python and Node, clones the lab to `~/cka-mission-control`, builds the dashboard, creates the 3-node cluster, and opens http://127.0.0.1:3847. It also puts **Start K8s Mission Control** on your Desktop. Double-click that icon every time you want to study.
 
+![One command install: tools, download, build, cluster, then the dashboard opens at 127.0.0.1:3847](images/install-flow.svg)
+
 The first run takes several minutes and may ask for your Mac password once. Running it again only wakes the cluster. `./scripts/install-mac.sh --update` pulls new missions and rebuilds. Your progress and any Podman machine you already have are left in place.
 
 The steps below are the same work, done one command at a time. Use them on Linux, or when you want to see each piece.
@@ -57,6 +59,8 @@ eval "$(cka env)"     # exam-style shell helpers (see below)
 cka cluster up        # runs cluster/bootstrap.sh
 cka cluster status
 ```
+
+![What runs on your Mac: terminal, dashboard and grader on the host, and a Podman VM hosting a 3-node Kind cluster](images/cluster-architecture.svg)
 
 `cka cluster up` is idempotent: it initializes/starts the Podman machine, creates the Kind cluster `cka` (context `kind-cka`), installs Calico, Metrics Server and the Gateway API CRDs, and copies `etcdctl`/`etcdutl` onto the control-plane node.
 

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" viewBox="0 0 960 530" width="960" height="530" role="img" aria-labelledby="t d">
+  <title id="t">One YAML file becomes one mission</title>
+  <desc id="d">Each part of a mission YAML file maps to a part of what the learner sees. title, domain, par and xp become the mission header. story becomes the story card. objectives become the live graded checklist. hints become the three progressive hint tiers. solution_md becomes the write-up. solution_script is run by cka selftest to prove the mission is solvable.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .m { white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: #cbd5e1; }
+    .sub { fill: #94a3b8; font-size: 12.5px; }
+    .h { font-size: 14px; font-weight: 700; }
+  </style>
+  <rect width="960" height="530" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="40" y="38" font-size="20" font-weight="700">One YAML file is one mission</text>
+  <text x="40" y="58" class="sub">Left: what a contributor writes (excerpts of 01-imperative-launchpad.yaml, shortened). Right: what the learner sees. No Python needed.</text>
+
+  <text x="40" y="84" class="sub">THE FILE</text>
+  <text x="620" y="84" class="sub">THE MISSION</text>
+
+  <!-- A header -->
+  <rect x="40" y="94" width="500" height="64" rx="10" fill="#0f172a" stroke="#22d3ee"/>
+  <text x="54" y="114" class="m" style="fill:#67e8f9">title: "Imperative Launchpad"</text>
+  <text x="54" y="131" class="m">cka_domain: "Workloads &amp; Scheduling"</text>
+  <text x="54" y="148" class="m">par_minutes: 5        xp: 120</text>
+  <line x1="542" y1="126" x2="616" y2="126" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="620" y="94" width="300" height="64" rx="10" fill="#0f172a" stroke="#22d3ee"/>
+  <text x="634" y="118" class="h">Mission header</text>
+  <text x="634" y="139" class="sub">Title, CKA domain, par time, XP</text>
+
+  <!-- B story -->
+  <rect x="40" y="170" width="500" height="64" rx="10" fill="#0f172a" stroke="#a78bfa"/>
+  <text x="54" y="190" class="m" style="fill:#c4b5fd">story: |</text>
+  <text x="54" y="207" class="m">  Welcome to NebulaOps! Your telemetry gateway is down</text>
+  <text x="54" y="224" class="m">  and the launch window opens in 5 minutes.</text>
+  <line x1="542" y1="202" x2="616" y2="202" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="620" y="170" width="300" height="64" rx="10" fill="#0f172a" stroke="#a78bfa"/>
+  <text x="634" y="194" class="h">Story card</text>
+  <text x="634" y="215" class="sub">The briefing. Names everything graded</text>
+
+  <!-- C objectives -->
+  <rect x="40" y="246" width="500" height="64" rx="10" fill="#0f172a" stroke="#4ade80"/>
+  <text x="54" y="266" class="m" style="fill:#86efac">objectives:</text>
+  <text x="54" y="283" class="m">  - id: "beacon-pod"</text>
+  <text x="54" y="300" class="m">    check: { type: "pod_running", params: { ... } }</text>
+  <line x1="542" y1="278" x2="616" y2="278" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="620" y="246" width="300" height="64" rx="10" fill="#0f172a" stroke="#4ade80"/>
+  <text x="634" y="270" class="h">Objectives, graded live</text>
+  <text x="634" y="291" class="sub">One green tick or red cross each</text>
+
+  <!-- D hints -->
+  <rect x="40" y="322" width="500" height="64" rx="10" fill="#0f172a" stroke="#facc15"/>
+  <text x="54" y="342" class="m" style="fill:#fde68a">hints:</text>
+  <text x="54" y="359" class="m">  - { tier: 1, text: "Use run, create deployment, expose" }</text>
+  <text x="54" y="376" class="m">  - { tier: 2, ... }    - { tier: 3, ... }</text>
+  <line x1="542" y1="354" x2="616" y2="354" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="620" y="322" width="300" height="64" rx="10" fill="#0f172a" stroke="#facc15"/>
+  <text x="634" y="346" class="h">Three hint tiers</text>
+  <text x="634" y="367" class="sub">Nudge free, pattern -10%, solution -25%</text>
+
+  <!-- E solution_md -->
+  <rect x="40" y="398" width="500" height="64" rx="10" fill="#0f172a" stroke="#38bdf8"/>
+  <text x="54" y="418" class="m" style="fill:#7dd3fc">solution_md: |</text>
+  <text x="54" y="435" class="m">  ### CKA Speed Technique</text>
+  <text x="54" y="452" class="m">  Always include -n &lt;namespace&gt; explicitly, and ...</text>
+  <line x1="542" y1="430" x2="616" y2="430" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="620" y="398" width="300" height="64" rx="10" fill="#0f172a" stroke="#38bdf8"/>
+  <text x="634" y="422" class="h">Solution &amp; why it works</text>
+  <text x="634" y="443" class="sub">The write-up that explains the why</text>
+
+  <!-- F solution_script -->
+  <rect x="40" y="474" width="500" height="44" rx="10" fill="#0f172a" stroke="#64748b" stroke-dasharray="5 4"/>
+  <text x="54" y="492" class="m" style="fill:#94a3b8">solution_script: |</text>
+  <text x="54" y="509" class="m">  kubectl --context kind-cka -n lab-01-imperative run beacon ...</text>
+  <line x1="542" y1="496" x2="616" y2="496" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#a)"/>
+  <rect x="620" y="474" width="300" height="44" rx="10" fill="#0f172a" stroke="#64748b" stroke-dasharray="5 4"/>
+  <text x="634" y="493" class="h" style="fill:#cbd5e1">cka selftest (behind the scenes)</text>
+  <text x="634" y="510" class="sub">Runs it to prove the mission is solvable</text>
+</svg>

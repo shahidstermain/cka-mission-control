@@ -4,7 +4,11 @@ Generated from `missions/*.yaml` (41 missions, 150 objectives, 9,930 XP). Topic 
 
 **Par** = target minutes (beat it for +20% XP). **Exam** missions lock hints/solutions and enforce a hard clock.
 
+![Roadmap of the 11 chapters, from Core Concepts to the two mock exams](images/curriculum-roadmap.svg)
+
 ## CKA exam domains and weights
+
+![Exam weight per domain next to the number of missions that train it](images/exam-weights.svg)
 
 | Domain | Exam weight |
 |---|:--:|

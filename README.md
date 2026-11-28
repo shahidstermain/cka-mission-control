@@ -40,6 +40,10 @@ K8s Mission Control gives you exactly that, locally and for free:
 - 🧭 Stuck? **The Mentor** inspects *your* cluster, tells you which objective is failing and what the API server says about it, then asks the right Socratic question. No spoilers unless you ask.
 - ⏱️ The timer, par bonus and exam mode train the one skill tutorials can't: **speed under pressure**.
 
+<p align="center">
+  <img src="docs/images/mission-loop.svg" alt="The mission loop: 1 cka start seeds a real fault, 2 you fix it with kubectl, 3 cka check grades the live cluster, 4 all objectives green earns XP. If checks fail you can ask the Mentor and try again." width="900">
+</p>
+
 > **Credit where it's due.** The curriculum's *topic order* follows the excellent open-source
 > [KodeKloud Certified Kubernetes Administrator course](https://github.com/kodekloudhub/certified-kubernetes-administrator-course).
 > That repository is the foundation this project was built on. See [CREDITS.md](CREDITS.md).
@@ -64,6 +68,10 @@ K8s Mission Control gives you exactly that, locally and for free:
 
 Paste this into Terminal. It installs Homebrew and the lab tools if you don't have them, downloads the course, creates the cluster, and opens the dashboard. The only thing macOS may ask for is your password, once, on the first run.
 
+<p align="center">
+  <img src="docs/images/install-flow.svg" alt="One command install: tools, download, build, cluster, then your browser opens the dashboard at 127.0.0.1:3847. Next time, double-click the Desktop icon." width="900">
+</p>
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/shahidstermain/cka-mission-control/main/scripts/install-mac.sh | bash
 ```
@@ -73,6 +81,10 @@ When it finishes, your browser opens **http://127.0.0.1:3847**. A **Start K8s Mi
 First run takes several minutes (it downloads Kubernetes images). Later runs take about a minute while the virtual machine wakes up. Click **Pause & Exit** in the dashboard when you stop; that freezes the exam timer and gives back about 6 GB of RAM.
 
 Need about 8 GB of RAM and 15 GB of free disk. Apple silicon and Intel Macs both work.
+
+<p align="center">
+  <img src="docs/images/pause-resume.svg" alt="Running uses about 6 GB of RAM with the timer ticking. cka pause freezes the timer and hibernates the cluster to 0 GB. cka resume continues to the second." width="900">
+</p>
 
 Then, in a new Terminal tab:
 
@@ -117,6 +129,10 @@ Real output of `cka mentor` after four failed checks on `09-broken-app-trio`:
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
+<p align="center">
+  <img src="docs/images/mentor-levels.svg" alt="Four stuck levels, worse of time versus par and failed checks wins: Cruising under 75% of par, Slowing down at 75% or 2 failed checks, Stuck at 125% or 4 failed checks which unlocks the free Tier 1 nudge, Really stuck at 200% or 6 failed checks." width="900">
+</p>
+
 - **Runs the real verifier** on your cluster (never records an attempt, never costs XP).
 - **Picks the first failing objective** and shows the API server's own message for it.
 - **Asks a Socratic question** matched to the failing check type (RBAC → "what does `auth can-i` say?").
@@ -126,9 +142,23 @@ Real output of `cka mentor` after four failed checks on `09-broken-app-trio`:
 
 More: [docs/mentor.md](docs/mentor.md)
 
+### Hints cost XP, and readiness
+
+<p align="center">
+  <img src="docs/images/hint-costs.svg" alt="Example for a 200 XP mission: no hints within par earns 240 XP at 100% readiness credit; Tier 2 within par earns 220 XP at 70%; Tier 3 over par earns 150 XP at 40%." width="900">
+</p>
+
 ## 🎓 Curriculum
 
 Mapped to the five CKA domains and their exam weights.
+
+<p align="center">
+  <img src="docs/images/curriculum-roadmap.svg" alt="Roadmap of 11 chapters: chapters 1 to 8 teach the pieces, chapter 9 is Troubleshooting, chapters 10 and 11 are Exam Mode lightning labs and mock exams." width="900">
+</p>
+
+<p align="center">
+  <img src="docs/images/exam-weights.svg" alt="Exam weights: Troubleshooting 30% with 7 missions, Cluster architecture 25% with 13, Services and networking 20% with 4, Workloads and scheduling 15% with 11, Storage 10% with 2." width="900">
+</p>
 
 | # | Chapter | Missions | Highlights |
 |---|---------|:--:|---|
@@ -149,6 +179,10 @@ Full table with par times and XP: [docs/curriculum.md](docs/curriculum.md)
 ## 📈 How ready are you?
 
 "I finished 30 of 41 missions" doesn't tell you whether you'd pass. If the 11 you skipped are Troubleshooting, you've skipped the domain worth 30% of the exam. `cka readiness` gives you one honest number instead:
+
+<p align="center">
+  <img src="docs/images/readiness-score.svg" alt="Readiness is 80% exam-weighted domain mastery plus 20% best mock exam, shown on a scale from Building foundations below 40, to Getting there, Almost there at 70, and Exam ready at 85." width="900">
+</p>
 
 ```text
 ╭───────────────────────────────── Readiness ──────────────────────────────────╮
@@ -178,6 +212,20 @@ Chapters 10 and 11 run like the real thing:
 - Mock exams are scored per objective with a **66%** pass mark.
 
 ## 🗺️ How it works
+
+**What runs on your Mac.** A Podman VM hosts a real 3-node Kind cluster. Your terminal and the dashboard both talk to it, and the grader reads its live state.
+
+<p align="center">
+  <img src="docs/images/cluster-architecture.svg" alt="Your Mac runs a terminal, the dashboard on port 3847 and the grader. A Podman VM with 4 CPUs and 6 GB RAM hosts a Kind cluster with a control-plane node and two workers, plus Calico, Metrics Server, Gateway API CRDs and CoreDNS." width="900">
+</p>
+
+**How grading works.** Two students can fix the same problem with different commands. The grader looks at the result, so both pass.
+
+<p align="center">
+  <img src="docs/images/grading-flow.svg" alt="An imperative kubectl run and a declarative kubectl apply both produce the same live cluster state. cka check asks the API server pass or fail questions and turns them into a score." width="900">
+</p>
+
+**Under the hood.**
 
 ```mermaid
 flowchart LR
@@ -221,7 +269,13 @@ Reference: [docs/cli-reference.md](docs/cli-reference.md)
 
 ## 🤝 Contributing
 
-Missions are the easiest contribution: one YAML file. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/writing-missions.md](docs/writing-missions.md). Ideas wanted: more troubleshooting scenarios, `kubeadm upgrade` on a real multi-version cluster, Linux/WSL bootstrap, Ingress controller missions.
+Missions are the easiest contribution: one YAML file.
+
+<p align="center">
+  <img src="docs/images/mission-anatomy.svg" alt="Each part of a mission YAML file maps to what the learner sees: header, story card, graded objectives, three hint tiers, a solution write-up, and a solution script that cka selftest runs." width="900">
+</p>
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/writing-missions.md](docs/writing-missions.md). Ideas wanted: more troubleshooting scenarios, `kubeadm upgrade` on a real multi-version cluster, Linux/WSL bootstrap, Ingress controller missions.
 
 ## 🙏 Credits & license
 

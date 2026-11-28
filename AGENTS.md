@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-`cka_labs/` contains the Python CLI, FastAPI server, Kubernetes helpers, mission loader, runner, verifier, and progress database. Keep course content in `missions/`, grouped by chapter; name files with an ordered prefix such as `02-taints-affinity.yaml`. Cluster configuration and bootstrap scripts live in `cluster/`. Python tests are in `tests/`. User documentation is in `docs/` (see also `README.md`, `CONTRIBUTING.md`, `CREDITS.md`); regenerate `docs/curriculum.md` when missions change. The React, TypeScript, and Vite dashboard lives in `web/src/`; its production build is `web/dist/`.
+`cka_labs/` contains the Python CLI, FastAPI server, Kubernetes helpers, mission loader, runner, verifier, and progress database. Keep course content in `missions/`, grouped by chapter; name files with an ordered prefix such as `02-taints-affinity.yaml`. Cluster configuration and bootstrap scripts live in `cluster/`. Python tests are in `tests/`. User documentation is in `docs/` (see also `README.md`, `CONTRIBUTING.md`, `CREDITS.md`); regenerate `docs/curriculum.md` when missions change. The React, TypeScript, and Vite dashboard lives in `web/src/`; its production build is `web/dist/`. The diagrams in `docs/images/*.svg` are hand-written SVG (no build step): edit them directly, keep numbers in sync with the code (exam weights in `cka_labs/readiness.py`, hint penalties in `cka_labs/db.py`, Mentor thresholds in `cka_labs/mentor.py`, mission counts per chapter and domain), and check them with `xmllint --noout` plus a headless-Chrome screenshot.
 
 ## Build, Test, and Development
 

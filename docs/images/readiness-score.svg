@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="t d">
+  <title id="t">How the readiness score is built</title>
+  <desc id="d">Readiness equals 80 percent domain mastery, weighted by exam domain, plus 20 percent best mock exam score. The result maps to four verdicts: below 40 is Building foundations, 40 to 69 is Getting there, 70 to 84 is Almost there, and 85 or more is Exam ready, which also needs a mock exam passed without hints.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .sub { fill: #94a3b8; font-size: 13px; }
+    .h { font-size: 16px; font-weight: 700; }
+    .big { font-size: 30px; font-weight: 700; }
+  </style>
+  <rect width="960" height="360" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="40" y="40" font-size="20" font-weight="700">How the readiness score is built</text>
+  <text x="40" y="60" class="sub">One number for "could I pass today?". Hints and skipped domains both lower it.</text>
+
+  <!-- ingredient 1 -->
+  <rect x="40" y="86" width="360" height="136" rx="12" fill="#0f172a" stroke="#22d3ee"/>
+  <text x="58" y="112" class="h">Domain mastery</text>
+  <text x="382" y="112" text-anchor="end" class="big" style="fill:#67e8f9">80%</text>
+  <text x="58" y="132" class="sub">Each domain counts by its exam weight</text>
+  <g font-size="12">
+    <text x="58" y="156" style="fill:#cbd5e1">Troubleshooting</text><rect x="168" y="146" width="150" height="12" rx="3" fill="#f97316"/><text x="326" y="157" style="fill:#cbd5e1">30</text>
+    <text x="58" y="172" style="fill:#cbd5e1">Cluster arch.</text><rect x="168" y="162" width="125" height="12" rx="3" fill="#a78bfa"/><text x="301" y="173" style="fill:#cbd5e1">25</text>
+    <text x="58" y="188" style="fill:#cbd5e1">Networking</text><rect x="168" y="178" width="100" height="12" rx="3" fill="#22d3ee"/><text x="276" y="189" style="fill:#cbd5e1">20</text>
+    <text x="58" y="208" style="fill:#cbd5e1">Workloads 15, Storage 10</text>
+  </g>
+
+  <text x="420" y="152" font-size="34" font-weight="700" style="fill:#64748b">+</text>
+
+  <!-- ingredient 2 -->
+  <rect x="470" y="86" width="250" height="136" rx="12" fill="#0f172a" stroke="#f87171"/>
+  <text x="488" y="112" class="h">Best mock exam</text>
+  <text x="702" y="112" text-anchor="end" class="big" style="fill:#fca5a5">20%</text>
+  <text x="488" y="140" class="sub">Your highest score on the</text>
+  <text x="488" y="158" class="sub">two 120-minute exams</text>
+  <text x="488" y="190" class="sub">Mock exams run in Exam Mode.</text>
+
+  <text x="740" y="152" font-size="34" font-weight="700" style="fill:#64748b">=</text>
+
+  <rect x="786" y="86" width="134" height="136" rx="12" fill="#14532d" stroke="#4ade80"/>
+  <text x="853" y="132" text-anchor="middle" class="big" style="fill:#bbf7d0">0-100</text>
+  <text x="853" y="156" text-anchor="middle" class="sub" style="fill:#bbf7d0">readiness</text>
+  <text x="853" y="176" text-anchor="middle" class="sub" style="fill:#bbf7d0">+ shareable badge</text>
+
+  <!-- verdict scale -->
+  <text x="40" y="246" class="h">What the number means</text>
+  <rect x="40" y="262" width="352" height="22" rx="4" fill="#f97316"/>
+  <rect x="392" y="262" width="264" height="22" fill="#eab308"/>
+  <rect x="656" y="262" width="132" height="22" fill="#84cc16"/>
+  <rect x="788" y="262" width="132" height="22" rx="4" fill="#22c55e"/>
+  <text x="40" y="302" class="sub">0</text>
+  <text x="392" y="302" text-anchor="middle" class="sub">40</text>
+  <text x="656" y="302" text-anchor="middle" class="sub">70</text>
+  <text x="788" y="302" text-anchor="middle" class="sub">85</text>
+  <text x="920" y="302" text-anchor="end" class="sub">100</text>
+  <g font-size="13" font-weight="700" style="fill:#0b1220">
+    <text x="216" y="278" text-anchor="middle" style="fill:#0b1220">Building foundations</text>
+    <text x="524" y="278" text-anchor="middle" style="fill:#0b1220">Getting there</text>
+    <text x="722" y="278" text-anchor="middle" style="fill:#0b1220">Almost there</text>
+    <text x="854" y="278" text-anchor="middle" style="fill:#0b1220">Exam ready</text>
+  </g>
+  <text x="40" y="334" class="sub">"Exam ready" needs 85+ and a mock exam passed with no hints. Without that you stay at "Almost there".</text>
+</svg>
