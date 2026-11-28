@@ -6,6 +6,7 @@
 
 **41 hands-on missions · a live 3-node cluster on your laptop · auto-graded against the real API server · a Mentor that reads *your* cluster and coaches you when you're stuck**
 
+[![CI](https://github.com/shahidstermain/cka-mission-control/actions/workflows/ci.yml/badge.svg)](https://github.com/shahidstermain/cka-mission-control/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Missions](https://img.shields.io/badge/missions-41-8A2BE2)
 ![Kubernetes](https://img.shields.io/badge/kubernetes-v1.3x-326CE5?logo=kubernetes&logoColor=white)
@@ -15,6 +16,7 @@
 [Quick start](#-quick-start) ·
 [Curriculum](#-curriculum) ·
 [The Mentor](#-the-mentor) ·
+[Readiness](#-how-ready-are-you) ·
 [Exam Mode](#-exam-mode) ·
 [Docs](docs/) ·
 [Contributing](CONTRIBUTING.md)
@@ -52,6 +54,7 @@ K8s Mission Control gives you exactly that, locally and for free:
 | **Verifies outcomes, not commands** | 16 check types (`pod_running`, `rbac_can_i`, `service_endpoints`, `connectivity_check`, `helm_release`, `hpa_state`, …) query the cluster. Any valid solution passes. |
 | **🧭 The Mentor** | Live-cluster-aware coaching with stuck detection (time vs par + failed checks). [Details](#-the-mentor). |
 | **3-tier hints with a real cost** | Nudge (free) → Pattern (-10% XP) → Full solution (-25% XP). Finishing under par earns +20%. |
+| **📈 CKA readiness score** | One exam-weighted number for "could I pass today?", your weakest domain, the next mission to play, and a badge to share. [Details](#-how-ready-are-you). |
 | **Exam Mode** | Hints and solutions locked, hard clock, work after time-up doesn't count. |
 | **Dashboard + CLI** | Gamified React dashboard (campaign map, live cluster topology, field manual) *and* a full `cka` CLI. |
 | **Pause without losing anything** | `cka pause` freezes the timer **and hibernates Kind + the Podman VM** (reclaims ~6 GB RAM). `cka resume` continues to the second. |
@@ -144,6 +147,29 @@ Mapped to the five CKA domains and their exam weights.
 
 Full table with par times and XP: [docs/curriculum.md](docs/curriculum.md)
 
+## 📈 How ready are you?
+
+"I finished 30 of 41 missions" doesn't tell you whether you'd pass. If the 11 you skipped are Troubleshooting, you've skipped the domain worth 30% of the exam. `cka readiness` gives you one honest number instead:
+
+```text
+╭───────────────────────────────── Readiness ──────────────────────────────────╮
+│ CKA readiness: 0% · Building foundations                                     │
+│ Best mock exam: 0%                                                           │
+│ Next up: cka start 03-metrics-hog-hunt (CPU Hog Hunt with Metrics Server)    │
+│ Take a Chapter 11 mock exam: it is 20% of your readiness score.              │
+│ Most exam points still available in: Troubleshooting.                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+- **Weighted like the real exam.** Each domain's mastery counts by its CKA weight (Troubleshooting 30, Cluster Architecture 25, Networking 20, Workloads 15, Storage 10), blended with your best mock-exam score.
+- **Hints cost readiness.** A mission solved with the tier-2 hint is worth 70%, with tier 3 40%. The exam has no hints.
+- **"Exam ready" has to be earned.** It needs 85%+ *and* a mock exam passed without hints.
+- **It tells you what to do next**: the mission in the domain with the most exam points still on the table.
+
+Share your progress. `cka readiness --share` (or **Copy my readiness badge** in the dashboard) gives you a badge for your GitHub profile, LinkedIn or blog:
+
+[![CKA readiness 76%](https://img.shields.io/badge/CKA%20readiness-76%25-green?logo=kubernetes&logoColor=white)](https://github.com/shahidstermain/cka-mission-control)
+
 ## ⏱️ Exam Mode
 
 Chapters 10 and 11 run like the real thing:
@@ -179,6 +205,7 @@ cka start <id>   cka reset                  (re)seed a mission from a clean base
 cka check                                   grade the live cluster
 cka mentor                                  live-cluster coaching (free)
 cka hint 1|2|3   cka solution               progressive hints / solution
+cka readiness [--share]                     exam-weighted readiness score + shareable badge
 cka cheat [topic]                           exam-grade command cheat sheet
 cka ssh [node]                              shell into a Kind node (kubelet, static pods, etcd)
 cka pause | resume | exit [--destroy]       save RAM/CPU; freeze or resume the timer

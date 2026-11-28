@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Writing missions guide
+    url: https://github.com/shahidstermain/cka-mission-control/blob/main/docs/writing-missions.md
+    about: Everything a mission needs, plus the check types you can use.

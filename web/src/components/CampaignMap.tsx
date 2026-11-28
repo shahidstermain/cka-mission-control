@@ -1,14 +1,16 @@
 import { CheckCircle2, ChevronRight, Clock, Lock } from "lucide-react";
 import { DOMAIN_WEIGHTS } from "../api";
-import type { Chapter, Overview } from "../types";
+import type { Chapter, Overview, Readiness } from "../types";
+import ReadinessCard from "./ReadinessCard";
 
 interface Props {
   overview: Overview | null;
+  readiness: Readiness | null;
   selectedId: string;
   onSelect: (id: string) => void;
 }
 
-export default function CampaignMap({ overview, selectedId, onSelect }: Props) {
+export default function CampaignMap({ overview, readiness, selectedId, onSelect }: Props) {
   const profile = overview?.profile;
   const chapters: Chapter[] = overview?.chapters ?? [];
   const domains = overview?.domains ?? {};
@@ -16,6 +18,7 @@ export default function CampaignMap({ overview, selectedId, onSelect }: Props) {
 
   return (
     <aside className="lg:col-span-3 border-r border-slate-800 bg-slate-900/40 p-4 overflow-y-auto max-h-[calc(100vh-61px)]">
+      <ReadinessCard readiness={readiness} onSelect={onSelect} />
       <div className="mb-4 p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
         <div>
           <div className="flex justify-between text-xs text-slate-400 mb-1.5">

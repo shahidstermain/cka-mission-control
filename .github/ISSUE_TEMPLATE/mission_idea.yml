@@ -1,0 +1,34 @@
+name: Mission idea
+description: Propose a new hands-on scenario
+labels: [mission, enhancement]
+body:
+  - type: dropdown
+    id: domain
+    attributes:
+      label: CKA domain
+      options:
+        - Troubleshooting
+        - Cluster Architecture, Installation & Configuration
+        - Services & Networking
+        - Workloads & Scheduling
+        - Storage
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: The scenario
+      description: What is broken or missing when the learner arrives? What must they do?
+    validations:
+      required: true
+  - type: textarea
+    id: grading
+    attributes:
+      label: How would we grade it?
+      description: Which live cluster state proves it is solved? See docs/writing-missions.md for check types.
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to write the mission YAML myself

@@ -33,6 +33,7 @@ All commands act on the dedicated `kind-cka` context. Run `cka <command> --help`
 | `cka hint [1\|2\|3] [--mission-id ID] [--force]` | Unlock a hint tier. Tier 1 free, tier 2 costs 10% XP, tier 3 costs 25%. Locked in Exam Mode unless `--force`. |
 | `cka solution [--mission-id ID] [--reveal]` | Show the write-up (after completion). In Exam Mode before passing, `--reveal` is required and counts as a tier-3 hint. |
 | `cka reset [--mission-id ID]` | Restore the baseline and re-seed the mission. Restarts the timer and the failed-check counter; unlocked hints stay unlocked. |
+| `cka readiness [--share]` | Exam-weighted readiness score, per-domain mastery, weakest domain, next mission. `--share` prints only the Markdown badge. |
 | `cka cheat [topic]` | Searchable exam cheat sheet. |
 
 ## Dashboard
@@ -75,5 +76,6 @@ The dashboard uses these endpoints (`http://localhost:3847`):
 | POST | `/api/missions/{id}/mentor?force=` | 400 if paused |
 | POST | `/api/cluster/pause` \| `/resume` | hibernate / wake |
 | POST | `/api/system/exit` | hibernate and stop the server |
+| GET | `/api/readiness` | readiness score, domains, next mission, badge URL and Markdown |
 | GET | `/api/cluster/topology` | nodes and pods |
 | GET | `/api/cheatsheet` | field manual |

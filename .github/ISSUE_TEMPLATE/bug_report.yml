@@ -1,0 +1,28 @@
+name: Bug report
+description: Something in the lab, a mission or the dashboard does not work
+labels: [bug]
+body:
+  - type: input
+    id: mission
+    attributes:
+      label: Mission ID (if any)
+      placeholder: 09-broken-app-trio
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste the failing command output and `cka cluster status`.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: macOS version, Apple silicon or Intel, `podman --version`, `kind --version`
+    validations:
+      required: true

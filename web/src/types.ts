@@ -129,6 +129,28 @@ export interface Topology {
   pvcs: { name: string; namespace: string; status: string; capacity: string }[];
 }
 
+export interface DomainReadiness {
+  domain: string;
+  weight: number;
+  mastery_pct: number;
+  completed: number;
+  total: number;
+}
+
+export interface Readiness {
+  score: number;
+  verdict: string;
+  domains: DomainReadiness[];
+  best_mock_pct: number;
+  passed_mock_unassisted: boolean;
+  weakest_domain: string | null;
+  next_mission_id: string | null;
+  next_mission_title: string | null;
+  badge_url: string;
+  share_markdown: string;
+  notes: string[];
+}
+
 export interface CheatSection {
   id: string;
   title: string;

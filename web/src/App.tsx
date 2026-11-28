@@ -6,12 +6,13 @@ import FieldManual from "./components/FieldManual";
 import Header from "./components/Header";
 import MissionPanel from "./components/MissionPanel";
 import TopologyPanel from "./components/TopologyPanel";
-import type { CheatSection, CheckResult, MentorReport, MissionDetail, Overview, Topology } from "./types";
+import type { CheatSection, CheckResult, MentorReport, MissionDetail, Overview, Readiness, Topology } from "./types";
 
 type Busy = "start" | "check" | "mentor" | "pause" | "resume" | "exit" | null;
 
 export default function App() {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [selectedId, setSelectedId] = useState<string>("");
   const [detail, setDetail] = useState<MissionDetail | null>(null);
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
@@ -26,9 +27,10 @@ export default function App() {
   const overviewAt = useRef(Date.now());
 
   const loadOverview = useCallback(async () => {
-    const data = await api<Overview>("/api/overview");
+    const [data, ready] = await Promise.all([api<Overview>("/api/overview"), api<Readiness>("/api/readiness")]);
     overviewAt.current = Date.now();
     setOverview(data);
+    setReadiness(ready);
     // First load: land on the active mission, else the first unfinished one.
     setSelectedId((prev) => {
       if (prev) return prev;
@@ -186,7 +188,7 @@ export default function App() {
       )}
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        <CampaignMap overview={overview} selectedId={selectedId} onSelect={setSelectedId} />
+        <CampaignMap overview={overview} readiness={readiness} selectedId={selectedId} onSelect={setSelectedId} />
         {detail ? (
           <MissionPanel
             detail={detail}

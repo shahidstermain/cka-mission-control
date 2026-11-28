@@ -29,6 +29,7 @@ from .k8s import (
     run_kubectl,
 )
 from .loader import get_mission_by_id, load_missions
+from .readiness import build_readiness
 from .runner import LabRunner
 
 app = typer.Typer(
@@ -302,6 +303,38 @@ def status() -> None:
             title="Mission Status",
         )
     )
+
+
+@app.command("readiness")
+def readiness(
+    share: bool = typer.Option(False, "--share", help="Print only the Markdown badge to paste into a README or profile"),
+) -> None:
+    """How ready are you for the real CKA? Exam-weighted score, weakest domain and a shareable badge."""
+    report = build_readiness(load_missions(), ProgressDB().get_all_progress())
+    if share:
+        typer.echo(report.share_markdown)
+        return
+
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("Domain")
+    table.add_column("Exam weight", justify="right")
+    table.add_column("Mastery", justify="right")
+    table.add_column("Missions", justify="right")
+    for d in report.domains:
+        color = "green" if d.mastery_pct >= 80 else "yellow" if d.mastery_pct >= 40 else "red"
+        table.add_row(d.domain, f"{d.weight}%", f"[{color}]{d.mastery_pct}%[/{color}]", f"{d.completed}/{d.total}")
+
+    lines = [
+        f"[bold]CKA readiness: {report.score}%[/bold] · {report.verdict}",
+        f"Best mock exam: {report.best_mock_pct}%"
+        + (" (passed without hints)" if report.passed_mock_unassisted else ""),
+    ]
+    if report.next_mission_id:
+        lines.append(f"Next up: [cyan]cka start {report.next_mission_id}[/cyan] ({report.next_mission_title})")
+    lines.extend(f"[dim]{n}[/dim]" for n in report.notes)
+    console.print(Panel("\n".join(lines), title="Readiness", border_style="cyan"))
+    console.print(table)
+    console.print("\nShare it: [bold]cka readiness --share[/bold] prints a badge for your README or LinkedIn.")
 
 
 @app.command("hint")

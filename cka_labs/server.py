@@ -16,6 +16,7 @@ from .cheatsheet import CHEATSHEET_SECTIONS
 from .db import ProgressDB
 from .k8s import get_cluster_power_state, get_cluster_topology, pause_cluster, resume_cluster
 from .loader import get_mission_by_id, load_missions
+from .readiness import build_readiness
 from .runner import LabRunner
 
 app = FastAPI(title="K8s Mission Control API", version="0.2.0")
@@ -76,6 +77,12 @@ def api_overview() -> dict:
         "domains": domain_totals,
         "chapters": [chapters[k] for k in sorted(chapters)],
     }
+
+
+@app.get("/api/readiness")
+def api_readiness() -> dict:
+    """Exam-weighted readiness score, weakest domain, next mission and a shareable badge."""
+    return asdict(build_readiness(load_missions(), ProgressDB().get_all_progress()))
 
 
 @app.get("/api/missions/{mission_id}")
