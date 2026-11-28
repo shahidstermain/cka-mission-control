@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 from cka_labs.loader import PROJECT_ROOT, get_primer_for_chapter, load_missions, resolve_learn_path
+from cka_labs.microchecks import MICROCHECKS
 from cka_labs.quiz_bank import QUIZ_POOLS
 from cka_labs.verifier import CHECK_REGISTRY
 
@@ -158,3 +159,20 @@ def test_only_chapters_1_to_9_have_checkpoints_and_every_chapter_has_a_quiz_pool
     assert not [m.id for m in missions if m.checkpoint and m.chapter > 9]
     assert {m.chapter for m in missions} <= set(QUIZ_POOLS)
 
+
+
+def test_every_practice_mission_has_a_two_question_microcheck():
+    missions = load_missions()
+    ids = {m.id for m in missions}
+    assert set(MICROCHECKS) <= ids, f"Micro-checks for unknown missions: {set(MICROCHECKS) - ids}"
+    for m in missions:
+        if m.checkpoint:
+            assert m.id not in MICROCHECKS, f"{m.id}: checkpoints have no micro-check"
+            continue
+        items = MICROCHECKS.get(m.id)
+        assert items and len(items) == 2, f"{m.id} needs exactly 2 micro-check questions"
+        primer = get_primer_for_chapter(m.chapter)
+        headings = {ln.lstrip("#").strip() for ln in primer[1].splitlines() if ln.startswith(("## ", "### "))}
+        for q in items:
+            assert 0 <= q.answer_index < len(q.options) and q.explanation.strip()
+            assert q.see in headings, f"{m.id}: micro-check points at missing primer heading {q.see!r}"

@@ -26,8 +26,11 @@ def gated(monkeypatch):
     monkeypatch.setenv("CKA_GATING", "on")
 
 
-def _complete(db: ProgressDB, mission_id: str) -> None:
+def _complete(db: ProgressDB, mission_id: str, microcheck: bool = True) -> None:
+    """Pass a mission (and, by default, its micro-check) without a cluster."""
     db.record_attempt(mission_id, passed=True, score_pct=100, base_xp=100, par_minutes=10, elapsed_seconds=60)
+    if microcheck:
+        db.record_microcheck_attempt(mission_id, passed=True)
 
 
 def _pass_quiz(gate: Gate, chapter: int) -> None:
@@ -72,9 +75,12 @@ def test_fresh_learner_sees_only_chapter_1_and_missions_in_order(gated):
         gate.check_start(CH1_CP)
 
 
-def test_completing_a_mission_opens_the_next_one(gated):
+def test_completing_a_mission_and_its_microcheck_opens_the_next_one(gated):
     db = ProgressDB()
-    _complete(db, CH1[0])
+    _complete(db, CH1[0], microcheck=False)
+    with pytest.raises(GatingError, match="cka microcheck 01-imperative-launchpad"):
+        Gate(db).check_start(CH1[1])
+    db.record_microcheck_attempt(CH1[0], passed=True)
     Gate(db).check_start(CH1[1])
 
 
@@ -90,7 +96,7 @@ def test_microcheck_blocks_next_mission_until_both_answers_correct(gated, monkey
     with pytest.raises(GatingError, match="Complete '01-imperative-launchpad' before"):
         gate.open_attempt("microcheck", CH1[0])
 
-    _complete(db, CH1[0])
+    _complete(db, CH1[0], microcheck=False)
     with pytest.raises(GatingError, match="micro-check for '01-imperative-launchpad'"):
         gate.check_start(CH1[1])
     assert "cka microcheck 01-imperative-launchpad" in gate.next_step_after(CH1[0])
@@ -112,7 +118,10 @@ def test_checkpoint_needs_all_missions_and_quiz_at_80_percent(gated):
     db = ProgressDB()
     gate = Gate(db)
     for mid in CH1:
-        _complete(db, mid)
+        _complete(db, mid, microcheck=mid != CH1[-1])
+    with pytest.raises(GatingError, match="1 micro-check pending"):
+        gate.check_start(CH1_CP)
+    db.record_microcheck_attempt(CH1[-1], passed=True)
     with pytest.raises(GatingError, match="quiz 80% needed"):
         gate.check_start(CH1_CP)
 
@@ -243,7 +252,7 @@ def test_active_mission_and_legacy_progress_are_never_locked(gated):
     with pytest.raises(GatingError, match="Chapter 5 is locked"):
         gate.check_start(ch5[0])
     # A chapter where the learner already completed a mission stays open; finished work stays replayable.
-    _complete(db, ch5[1])
+    _complete(db, ch5[1], microcheck=False)
     db.set_active_mission(None)
     assert gate.section(5).unlocked
     gate.check_start(ch5[1])
