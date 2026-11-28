@@ -54,7 +54,7 @@ Run `cka ui` to launch your local command center at `http://localhost:3847`:
 ### 1. Installation
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/cka-mission-control.git
+git clone https://github.com/shahidstermain/cka-mission-control.git
 cd cka-mission-control
 
 # Set up Python virtual environment and install dependencies
