@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Server,
   ShieldAlert,
+  Sparkles,
   Terminal,
   Trophy,
   X,
@@ -114,6 +115,24 @@ interface Topology {
   pvcs: { name: string; namespace: string; status: string; capacity: string }[];
 }
 
+interface MentorReport {
+  mission_id: string;
+  stuck_level: number;
+  stuck_label: string;
+  reasons: string[];
+  passed: boolean;
+  focus: { objective_id: string; description: string; cluster_says: string; ask_yourself: string } | null;
+  remaining: number;
+  total: number;
+  ladder: string[];
+  free_hint: string | null;
+  next_hint_tier: number | null;
+  next_hint_cost: string | null;
+  diagnostics?: { type: string; severity: string; headline: string; discovery_command: string; insight: string }[];
+  locked: boolean;
+  notes: string[];
+}
+
 interface CheatSection {
   id: string;
   title: string;
@@ -135,6 +154,8 @@ export default function App() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [mentorReport, setMentorReport] = useState<MentorReport | null>(null);
+  const [loadingMentor, setLoadingMentor] = useState(false);
 
   const loadOverview = async () => {
     try {
@@ -190,6 +211,7 @@ export default function App() {
     if (selectedId) {
       setCheckResult(null);
       setErrorMsg(null);
+      setMentorReport(null);
       loadDetail(selectedId);
     }
   }, [selectedId]);
@@ -254,6 +276,20 @@ export default function App() {
       await loadDetail(selectedId);
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleFetchMentor = async (force: boolean = false) => {
+    setLoadingMentor(true);
+    try {
+      const res = await fetch(`/api/missions/${selectedId}/mentor?force=${force}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Mentor unavailable");
+      setMentorReport(data);
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingMentor(false);
     }
   };
 
@@ -603,14 +639,86 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold flex items-center gap-2">
                     <Lightbulb className="w-4 h-4 text-amber-400" />
-                    Progressive Hints
+                    Progressive Hints & SRE Copilot
                   </h3>
-                  {detail.mission.exam_mode && (
-                    <span className="text-[11px] text-amber-400/90 flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" /> Exam Mode (Locked)
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleFetchMentor(detail.mission.exam_mode)}
+                      disabled={loadingMentor}
+                      className="px-2.5 py-1 rounded bg-cyan-600/20 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-600/30 text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {loadingMentor ? "Scanning Cluster..." : "SRE Mentor & Clues"}
+                    </button>
+                    {detail.mission.exam_mode && (
+                      <span className="text-[11px] text-amber-400/90 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" /> Exam Mode (Locked)
+                      </span>
+                    )}
+                  </div>
                 </div>
+
+                {/* SRE Flight Recorder / Mentor Card */}
+                {mentorReport && (
+                  <div className="p-4 rounded-xl bg-slate-950/90 border border-cyan-500/40 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-cyan-400" />
+                        <span className="text-xs font-semibold text-cyan-200">
+                          Mentor Status: {mentorReport.stuck_label}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {mentorReport.reasons.join(" · ") || "On Track"}
+                      </span>
+                    </div>
+
+                    {mentorReport.focus && (
+                      <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-800 text-xs space-y-1.5">
+                        <div className="font-medium text-slate-200">
+                          Focus: {mentorReport.focus.description}
+                        </div>
+                        <div className="text-slate-400">
+                          <span className="text-slate-500">Live Observation:</span>{" "}
+                          <span className="text-amber-300 font-mono text-[11px]">{mentorReport.focus.cluster_says}</span>
+                        </div>
+                        <div className="text-cyan-300 font-medium pt-1">
+                          Coach Prompt: {mentorReport.focus.ask_yourself}
+                        </div>
+                      </div>
+                    )}
+
+                    {mentorReport.diagnostics && mentorReport.diagnostics.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
+                          <Activity className="w-3.5 h-3.5" />
+                          Flight Recorder: Active Cluster Anomalies
+                        </div>
+                        {mentorReport.diagnostics.map((diag, idx) => (
+                          <div key={idx} className="p-2.5 rounded-lg bg-rose-950/20 border border-rose-900/40 text-xs space-y-1 font-mono">
+                            <div className="font-semibold text-rose-300 font-sans">{diag.headline}</div>
+                            <div className="flex items-center justify-between bg-black/40 px-2 py-1 rounded border border-slate-800">
+                              <code className="text-cyan-300 text-[11px]">{diag.discovery_command}</code>
+                              <button
+                                onClick={() => navigator.clipboard.writeText(diag.discovery_command)}
+                                className="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800"
+                              >
+                                Copy
+                              </button>
+                            </div>
+                            <div className="text-slate-400 font-sans text-[11px]">{diag.insight}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {mentorReport.free_hint && (
+                      <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-800/50 text-xs text-amber-200">
+                        <strong>Earned Nudge:</strong> {mentorReport.free_hint}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   {detail.mission.hints.map((h) => (

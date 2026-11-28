@@ -167,6 +167,7 @@ export interface MentorReport {
   free_hint: string | null;
   next_hint_tier: number | null;
   next_hint_cost: string | null;
+  diagnostics?: { type: string; severity: string; headline: string; discovery_command: string; insight: string }[];
   locked: boolean;
   notes: string[];
 }

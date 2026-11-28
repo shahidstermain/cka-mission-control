@@ -662,6 +662,12 @@ def mentor(
             lines.append(f"[bold cyan]Ask yourself:[/bold cyan] {rep.focus['ask_yourself']}")
         lines.append("\n[bold]Debug ladder:[/bold]")
         lines.extend(f"  {i}. {step}" for i, step in enumerate(rep.ladder, 1))
+        if rep.diagnostics:
+            lines.append("\n[bold red]SRE Flight Recorder (Cluster Diagnostics):[/bold red]")
+            for d in rep.diagnostics:
+                lines.append(f"  • [bold]{d.get('headline')}[/bold]")
+                lines.append(f"    [cyan]Run:[/cyan] {d.get('discovery_command')}")
+                lines.append(f"    [dim]{d.get('insight')}[/dim]")
         if rep.free_hint:
             lines.append(f"\n[bold yellow]Free Tier 1 nudge (you've earned it):[/bold yellow] {rep.free_hint}")
         lines.extend(f"\n[italic]{n}[/italic]" for n in rep.notes)
