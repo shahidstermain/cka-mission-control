@@ -21,6 +21,12 @@ C8_REQ, C8_WHY, C8_CHECK = "How a request finds a Pod", "Why Services and routin
 C9_FLOW, C9_HABITS, C9_CMD = "The triage decision flow", "The three habits that solve 90% of outages", "Commands that matter"
 C10_MODE, C10_LOOP, C10_SPEED = "What changes in Exam Mode", "The Exam Mode execution loop", "Four speed habits that save minutes"
 C11_SIM, C11_TIME, C11_DISC = "What the full mock exams simulate", "Time-budgeting & triage strategy", "Real exam discipline"
+C5_CUTOVER = "Cutting a live cluster over to a restored snapshot"
+C5_SKEW = "Version skew & upgrade order"
+C6_PKI = "TLS & PKI in a kubeadm cluster"
+C8_SVC, C8_NET = "Service types and selectorless Services", "Under the hood: network namespaces, CNI & DNS"
+C8_OPS = "Extending the API: CRDs & operators"
+C9_SYMPTOM = "Which component is down? Read the symptom"
 
 MICROCHECKS: dict[str, list[QuizQuestion]] = {
     # ------------------------------------------------------------------ Chapter 1
@@ -486,7 +492,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ["kubeadm upgrade apply --dry", "kubeadm upgrade plan", "kubectl version --upgrade", "apt list kubeadm"],
             "b",
             "`kubeadm upgrade plan` checks the cluster and lists available target versions.",
-            C5_CMD,
+            C5_SKEW,
         ),
     ],
     # ------------------------------------------------------------------ Chapter 6
@@ -655,7 +661,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "a",
             "Pods' resolv.conf points at the `kube-dns` Service IP; CoreDNS Pods answer.",
-            C8_REQ,
+            C8_NET,
         ),
         Q(
             "A Service has endpoints but connections are refused. What is a common cause?",
@@ -957,7 +963,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "b",
             "Restore only writes files. The cutover is the manifest edit; the kubelet then restarts etcd on the new data.",
-            C5_FLOW,
+            C5_CUTOVER,
         ),
         Q(
             "Why pass `--bump-revision` with `--mark-compacted` when restoring a live cluster?",
@@ -969,7 +975,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "c",
             "Without a bump, revisions go backwards and informers holding newer resourceVersions can miss updates.",
-            C5_MODERN,
+            C5_CUTOVER,
         ),
     ],
     "06-clusterroles-serviceaccounts": [
@@ -1016,7 +1022,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "b",
             "Serving certificates must list every DNS name and IP clients connect to in their Subject Alternative Names.",
-            C6_ESS,
+            C6_PKI,
         ),
     ],
     "08-nodeport-external-egress": [
@@ -1030,7 +1036,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "b",
             "Selectorless Services are how you give an external system a stable in-cluster DNS name.",
-            C8_REQ,
+            C8_SVC,
         ),
         Q(
             "An egress NetworkPolicy allows only TCP 80 to `app=shop`. Why do the selected Pods fail to reach `http://shop`?",
@@ -1042,7 +1048,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "b",
             "Once egress is restricted, DNS is just another destination: allow UDP/TCP 53 to kube-system.",
-            C8_CHECK,
+            C8_SVC,
         ),
     ],
     "08-operator-reconcile": [
@@ -1056,7 +1062,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "b",
             "`/status` only exists when `subresources.status` is set on the CRD version.",
-            C8_WHY,
+            C8_OPS,
         ),
         Q(
             "Which RBAC rule lets an operator update only the status of `beacons.ops.nebula.io` objects?",
@@ -1068,7 +1074,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ],
             "b",
             "Custom resources use their own API group, and subresources are written as `<plural>/<subresource>`.",
-            C8_CHECK,
+            C8_OPS,
         ),
     ],
     "09-storage-log-forensics": [
@@ -1110,7 +1116,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ["kube-scheduler", "kube-controller-manager", "kube-proxy", "CoreDNS"],
             "b",
             "The Deployment and ReplicaSet controllers live in kube-controller-manager; the scheduler only places Pods that exist.",
-            C9_FLOW,
+            C9_SYMPTOM,
         ),
     ],
     "09-kubelet-config-kube-proxy": [
@@ -1119,7 +1125,7 @@ MICROCHECKS: dict[str, list[QuizQuestion]] = {
             ["kubectl logs kubelet", "journalctl -u kubelet on that node", "kubectl get events -n kube-system", "/var/log/pods on the control plane"],
             "b",
             "The kubelet is a systemd service, not a Pod; its own logs are in the journal.",
-            C9_CMD,
+            C9_SYMPTOM,
         ),
         Q(
             "A DaemonSet rollout is stuck with one Pod in ImagePullBackOff. What is the quickest safe fix?",

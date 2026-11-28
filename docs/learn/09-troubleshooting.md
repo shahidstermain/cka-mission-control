@@ -33,6 +33,21 @@ flowchart TB
    - Control-plane static Pods live in `/etc/kubernetes/manifests/` on `cka-control-plane`; `kubelet` automatically restarts them when you save a fixed manifest. If the API server is down, use `crictl ps -a` and `crictl logs <id>` on the node.
    - Worker `NotReady` usually points to `kubelet` service failure or a broken `/var/lib/kubelet/config.yaml`: inspect with `systemctl status kubelet` and `journalctl -u kubelet -n 50 --no-pager`.
 
+### Which component is down? Read the symptom
+
+| Symptom | Likely component | Where to look |
+|---|---|---|
+| `kubectl`: connection refused / timeout | kube-apiserver (or etcd behind it) | `crictl ps -a`, `crictl logs`, `/var/log/pods/kube-system_kube-apiserver*` |
+| Deployments exist but have no ReplicaSets/Pods | kube-controller-manager | its static Pod log; `--kubeconfig` and cert paths in its manifest |
+| New Pods stay `Pending` with no Events | kube-scheduler | its static Pod log and manifest |
+| Node `NotReady`, kubelet restarting | kubelet | `journalctl -u kubelet`; `/var/lib/kubelet/config.yaml`; `systemctl cat kubelet` |
+| Services fail on one node only | kube-proxy | `kubectl -n kube-system get pods -l k8s-app=kube-proxy -o wide` |
+| Names do not resolve anywhere | CoreDNS | `kubectl -n kube-system get deploy coredns`, endpoints of `kube-dns` |
+| Pod `Pending`, PVC `Pending` | storage | `kubectl describe pvc` (StorageClass name, access mode, capacity) |
+
+When the API server is down, fix it first: every other component reports through it. A wrong flag value (for
+example a port or file path) shows up as the last lines of the container log before it exits.
+
 ## Commands that matter
 
 ```bash
@@ -53,6 +68,8 @@ crictl ps -a
 - [ ] Recover a broken control-plane static Pod manifest using `crictl` and `/etc/kubernetes/manifests/`.
 - [ ] Unblock quarantined worker nodes (`uncordon` and remove stale taints) and restart a stopped `kubelet`.
 - [ ] Isolate NetworkPolicy selector typos from DNS outages with live probe tests.
+- [ ] Recover an API server and controller-manager with no working `kubectl`, and a kubelet broken by its config file.
+- [ ] Fix a PVC stuck on a wrong StorageClass and pull the real error out of a crashed container with `--previous`.
 
 ## Next in Chapter 9
 

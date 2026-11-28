@@ -40,6 +40,32 @@ Every component follows one pattern — the **control loop** (*observe -> diff -
 - **Service**: a stable virtual IP and DNS name in front of a shifting set of Pods selected by **Labels** (`key=value` tags attached to objects).
 - **Labels & Selectors**: labels are simple metadata tags (`app=api`, `env=prod`); selectors filter objects matching those tags.
 
+## API groups, versions & discovery
+
+Every object you write starts with `apiVersion` and `kind`. The `apiVersion` is `<group>/<version>`:
+
+- The **core group** has no name, so Pods, Services, ConfigMaps, Secrets, Namespaces and Nodes are just `v1`.
+- **Named groups** collect related kinds: `apps/v1` (Deployment, DaemonSet, StatefulSet), `batch/v1` (Job, CronJob),
+  `networking.k8s.io/v1` (Ingress, NetworkPolicy), `rbac.authorization.k8s.io/v1`, `storage.k8s.io/v1`.
+- **Versions signal maturity**: `v1alpha1` (off by default, may vanish), `v1beta1` (on by default only for older
+  APIs, may still change), `v1` (stable). A group can serve several versions at once; etcd stores each object in one
+  *storage version* and the API server converts on the fly.
+- **Deprecated versions are removed** after a published window, so manifests written for an old cluster can fail with
+  `no matches for kind "X" in version "Y"`. Find the current version instead of guessing.
+
+The API server publishes all of this (*discovery*), and kubectl reads it for you:
+
+```bash
+kubectl api-resources                    # every kind: short names, group, namespaced or not
+kubectl api-resources --api-group=apps   # one group
+kubectl api-versions                     # every group/version the server serves
+kubectl explain deployment.spec.strategy # field docs for the preferred version
+kubectl get --raw /apis/apps/v1 | head   # the raw discovery document
+```
+
+Every request is a REST call such as `GET /api/v1/namespaces/default/pods` (core) or
+`GET /apis/apps/v1/namespaces/default/deployments` (named group). `kubectl -v=6 get pods` prints the URL it calls.
+
 ## Commands that matter
 
 ```bash
@@ -62,6 +88,7 @@ kubectl -n lab-01-imperative get pods --sort-by=.metadata.name -o jsonpath='{.it
 - [ ] Explain why a Deployment recovers from a crashed Pod while a standalone Pod does not.
 - [ ] Create Namespaces, Pods, Deployments, and Services imperatively with `-n <namespace>`.
 - [ ] Query and filter live objects using labels (`-l`), `-o custom-columns`, and `-o jsonpath`.
+- [ ] Find the right `apiVersion` for any kind with `kubectl api-resources` and `kubectl explain`.
 
 ## Next in Chapter 1
 
