@@ -3,6 +3,7 @@ chapter: 5
 chapter_title: "Cluster Maintenance"
 order: 3
 title: "ETCD Disaster Recovery Restore (etcdutl)"
+learn: "docs/learn/05-cluster-maintenance.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "advanced"
 par_minutes: 10

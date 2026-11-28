@@ -3,6 +3,7 @@ chapter: 3
 chapter_title: "Logging & Monitoring"
 order: 1
 title: "CPU Hog Hunt with Metrics Server"
+learn: "docs/learn/03-logging-monitoring.md"
 cka_domain: "Troubleshooting"
 difficulty: "beginner"
 par_minutes: 6

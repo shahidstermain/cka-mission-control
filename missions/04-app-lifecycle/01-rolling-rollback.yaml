@@ -3,6 +3,7 @@ chapter: 4
 chapter_title: "Application Lifecycle Management"
 order: 1
 title: "Zero-Downtime Rolling Update & Emergency Rollback"
+learn: "docs/learn/04-app-lifecycle.md"
 cka_domain: "Workloads & Scheduling"
 difficulty: "intermediate"
 par_minutes: 6

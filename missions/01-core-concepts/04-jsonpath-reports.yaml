@@ -3,6 +3,7 @@ chapter: 1
 chapter_title: "Core Concepts"
 order: 4
 title: "JSONPath & Custom-Columns Reporting"
+learn: "docs/learn/01-core-concepts.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "intermediate"
 par_minutes: 7

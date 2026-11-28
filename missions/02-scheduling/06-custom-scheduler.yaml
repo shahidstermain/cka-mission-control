@@ -3,6 +3,7 @@ chapter: 2
 chapter_title: "Scheduling"
 order: 6
 title: "Multiple Schedulers (Custom KubeScheduler)"
+learn: "docs/learn/02-scheduling.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "advanced"
 par_minutes: 10

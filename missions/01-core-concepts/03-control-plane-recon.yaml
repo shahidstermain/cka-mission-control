@@ -3,6 +3,7 @@ chapter: 1
 chapter_title: "Core Concepts"
 order: 3
 title: "Control Plane Anatomy Recon"
+learn: "docs/learn/01-core-concepts.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "beginner"
 par_minutes: 6

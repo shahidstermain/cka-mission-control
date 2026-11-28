@@ -17,6 +17,14 @@ def test_api_overview_and_mission_detail(tmp_path: Path, monkeypatch):
     res2 = client.get("/api/missions/01-imperative-launchpad")
     assert res2.status_code == 200
     assert res2.json()["mission"]["id"] == "01-imperative-launchpad"
+    assert res2.json()["mission"]["learn"] == "docs/learn/01-core-concepts.md"
+    assert data["chapters"][0]["learn"] == "docs/learn/01-core-concepts.md"
+
+    learn_res = client.get("/api/learn/1")
+    assert learn_res.status_code == 200
+    assert learn_res.json()["path"] == "docs/learn/01-core-concepts.md"
+    assert "kube-apiserver" in learn_res.json()["markdown"]
+    assert client.get("/api/learn/99").status_code == 404
 
     res3 = client.get("/api/cheatsheet")
     assert res3.status_code == 200

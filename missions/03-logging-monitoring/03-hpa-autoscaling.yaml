@@ -3,6 +3,7 @@ chapter: 3
 chapter_title: "Logging & Monitoring"
 order: 3
 title: "HorizontalPodAutoscaler (autoscaling/v2)"
+learn: "docs/learn/03-logging-monitoring.md"
 cka_domain: "Workloads & Scheduling"
 difficulty: "intermediate"
 par_minutes: 7

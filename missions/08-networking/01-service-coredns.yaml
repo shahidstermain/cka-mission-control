@@ -3,6 +3,7 @@ chapter: 8
 chapter_title: "Networking"
 order: 1
 title: "CoreDNS Outage & Service Endpoint Debugging"
+learn: "docs/learn/08-networking.md"
 cka_domain: "Services & Networking"
 difficulty: "intermediate"
 par_minutes: 8

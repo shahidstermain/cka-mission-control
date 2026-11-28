@@ -65,6 +65,7 @@ class Mission(BaseModel):
     chapter_title: str
     order: int = 1
     title: str
+    learn: str | None = None
     cka_domain: CKADomain
     difficulty: Difficulty = "intermediate"
     par_minutes: int = 8

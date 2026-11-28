@@ -28,7 +28,8 @@ from .k8s import (
     resume_cluster,
     run_kubectl,
 )
-from .loader import get_mission_by_id, load_missions
+from .loader import get_mission_by_id, get_primer_for_chapter, load_missions
+from .quizzes import ChapterQuiz, get_quiz, grade_quiz, normalize_choice
 from .readiness import build_readiness
 from .runner import LabRunner
 
@@ -245,6 +246,130 @@ def list_missions(chapter: Optional[int] = typer.Option(None, help="Filter by ch
             str(m.xp),
         )
     console.print(table)
+    console.print(
+        "[dim]Learning loop: [bold]cka learn <chapter>[/bold] -> [bold]cka quiz <chapter>[/bold] "
+        "-> [bold]cka start <mission-id>[/bold] -> chapter checkpoint exam[/dim]"
+    )
+
+
+@app.command("learn")
+def learn(
+    chapter: int = typer.Argument(..., min=1, max=11, help="Chapter number (1-11)"),
+) -> None:
+    """Read the concept primer for a chapter before starting its practice labs."""
+    primer = get_primer_for_chapter(chapter)
+    if not primer:
+        console.print(f"[red]No concept primer found for chapter {chapter}.[/red]")
+        raise typer.Exit(1)
+    rel_path, content = primer
+    console.print(Panel(Markdown(content), title=f"Chapter {chapter} Primer ({rel_path})", border_style="cyan"))
+    console.print(
+        f"[dim]Next: run [bold]cka quiz {chapter}[/bold] to check understanding, "
+        f"or [bold]cka list --chapter {chapter}[/bold] to pick a lab.[/dim]"
+    )
+
+
+def _render_quiz_summary(quiz: ChapterQuiz, raw_choices: list[str]) -> None:
+    result = grade_quiz(quiz, raw_choices)
+    letters = "ABCDE"
+    for item in result.feedback:
+        q = quiz.questions[item.index - 1]
+        correct_letter = letters[item.correct_index]
+        correct_text = q.options[item.correct_index]
+        if item.correct:
+            status = "[bold green]PASS[/bold green]"
+        else:
+            sel = letters[item.selected_index] if item.selected_index is not None else "invalid"
+            status = f"[bold red]MISS[/bold red] (you chose {sel}; answer: {correct_letter}) {correct_text})"
+        console.print(f"Q{item.index}. {status}\n    [dim]{item.explanation}[/dim]")
+    color = "green" if result.correct_count == result.total_count else "yellow"
+    console.print(
+        Panel(
+            f"[bold {color}]Quiz score: {result.correct_count}/{result.total_count}[/bold {color}] "
+            "(non-graded self-check; does not affect XP or readiness).",
+            border_style=color,
+        )
+    )
+
+
+@app.command("quiz")
+def quiz(
+    chapter: int = typer.Argument(..., min=1, max=11, help="Chapter number (1-11)"),
+    answers: Optional[str] = typer.Option(
+        None,
+        "--answers",
+        "-a",
+        help="Comma-separated answer letters or numbers (e.g. 'b,c,b,b') for non-interactive checking",
+    ),
+    show_answers: bool = typer.Option(
+        False,
+        "--show-answers",
+        help="Print all questions, correct answers, and one-line explanations without prompting",
+    ),
+) -> None:
+    """Take a quick non-graded multiple-choice concept check for a chapter."""
+    chapter_quiz = get_quiz(chapter)
+    if not chapter_quiz:
+        console.print(f"[red]No quiz found for chapter {chapter}.[/red]")
+        raise typer.Exit(1)
+
+    console.print(
+        Panel(
+            f"[bold]Chapter {chapter_quiz.chapter}: {chapter_quiz.title}[/bold]  "
+            f"({len(chapter_quiz.questions)} questions · non-graded self-check)",
+            title="Concept Quiz",
+            border_style="cyan",
+        )
+    )
+    letters = "ABCDE"
+
+    if show_answers:
+        for idx, q in enumerate(chapter_quiz.questions, 1):
+            console.print(f"\n[bold]Q{idx}.[/bold] {q.prompt}")
+            for opt_idx, opt in enumerate(q.options):
+                marker = "[green]*[/green]" if opt_idx == q.answer_index else " "
+                console.print(f"  {marker} {letters[opt_idx]}) {opt}")
+            console.print(f"  [green]Answer: {letters[q.answer_index]}[/green] — {q.explanation}")
+        return
+
+    if answers is not None:
+        raw_choices = [part.strip() for part in answers.split(",")]
+        for idx, q in enumerate(chapter_quiz.questions, 1):
+            console.print(f"\n[bold]Q{idx}.[/bold] {q.prompt}")
+            for opt_idx, opt in enumerate(q.options):
+                console.print(f"    {letters[opt_idx]}) {opt}")
+        console.print("")
+        _render_quiz_summary(chapter_quiz, raw_choices)
+        return
+
+    choices: list[str] = []
+    for idx, q in enumerate(chapter_quiz.questions, 1):
+        console.print(f"\n[bold]Q{idx}.[/bold] {q.prompt}")
+        for opt_idx, opt in enumerate(q.options):
+            console.print(f"    {letters[opt_idx]}) {opt}")
+        while True:
+            try:
+                raw = typer.prompt(f"Your answer (A-{letters[len(q.options) - 1]})")
+            except (EOFError, typer.Abort, KeyboardInterrupt):
+                console.print(
+                    f"\n[yellow]Interactive input closed.[/yellow] Run [bold]cka quiz {chapter} --show-answers[/bold] "
+                    f"or [bold]cka quiz {chapter} --answers b,c,b,b[/bold]."
+                )
+                return
+            choice_idx = normalize_choice(raw, len(q.options))
+            if choice_idx is not None:
+                choices.append(raw)
+                if choice_idx == q.answer_index:
+                    console.print(f"  [green]Correct![/green] {q.explanation}")
+                else:
+                    console.print(
+                        f"  [red]Not quite.[/red] Answer is [bold]{letters[q.answer_index]}[/bold]. {q.explanation}"
+                    )
+                break
+            console.print(f"  [yellow]Enter a letter A-{letters[len(q.options) - 1]} (or 1-{len(q.options)}).[/yellow]")
+
+    console.print("")
+    _render_quiz_summary(chapter_quiz, choices)
 
 
 @app.command("start")
@@ -267,6 +392,11 @@ def start(mission_id: str) -> None:
         f"  [ ] {f'[{o.weight}pt] ' if mission.exam_mode else ''}{o.description}" for o in mission.objectives
     )
     note_block = f"\n\n[dim italic]Grading note: {mission.grading_note}[/dim italic]" if mission.grading_note else ""
+    learn_line = (
+        f"\nPrimer: [cyan]{mission.learn}[/cyan] ([dim]cka learn {mission.chapter} · cka quiz {mission.chapter}[/dim])"
+        if mission.learn
+        else ""
+    )
     exam_banner = (
         "\n[bold red]EXAM MODE:[/bold red] Hints & solutions are locked; strict timer enforced!"
         if mission.exam_mode
@@ -277,6 +407,7 @@ def start(mission_id: str) -> None:
             f"[bold]{mission.title}[/bold]  ([cyan]{mission.cka_domain}[/cyan])\n"
             f"Target Namespace: [yellow]{mission.namespace}[/yellow] (default ns stays 'default' — pass -n!) | "
             f"Par: [magenta]{mission.par_minutes}m[/magenta] | XP: [green]{mission.xp}[/green]"
+            f"{learn_line}"
             f"{exam_banner}\n\n"
             f"{mission.story.strip()}{note_block}\n\n"
             f"[bold]Objectives:[/bold]\n{obj_lines}",

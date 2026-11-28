@@ -3,6 +3,7 @@ chapter: 10
 chapter_title: "Lightning Labs"
 order: 2
 title: "Lightning Lab 2 (Troubleshooting & Storage)"
+learn: "docs/learn/10-lightning-labs.md"
 cka_domain: "Mixed"
 difficulty: "exam"
 par_minutes: 15

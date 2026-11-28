@@ -3,6 +3,7 @@ chapter: 8
 chapter_title: "Networking"
 order: 3
 title: "Gateway API (GatewayClass, Gateway & HTTPRoute)"
+learn: "docs/learn/08-networking.md"
 cka_domain: "Services & Networking"
 difficulty: "advanced"
 par_minutes: 9

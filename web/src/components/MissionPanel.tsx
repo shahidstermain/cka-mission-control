@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   BookMarked,
+  BookOpen,
   CheckCircle2,
   Compass,
   Info,
@@ -31,6 +32,7 @@ interface Props {
   onCheck: () => void;
   onMentor: () => void;
   onUnlockHint: (tier: number) => void;
+  onOpenPrimer: (chapter: number) => void;
 }
 
 const HINT_LABEL: Record<number, string> = {
@@ -83,6 +85,20 @@ export default function MissionPanel(props: Props) {
         </div>
 
         <h2 className="text-xl font-bold">{m.title}</h2>
+        {m.learn && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-xs">
+            <div className="flex items-center gap-2 min-w-0 text-cyan-200">
+              <BookOpen className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+              <span className="truncate font-mono text-[11px]">{m.learn}</span>
+            </div>
+            <button
+              onClick={() => props.onOpenPrimer(m.chapter)}
+              className="px-2.5 py-1 rounded bg-cyan-600/30 hover:bg-cyan-600/50 text-cyan-100 font-semibold shrink-0 cursor-pointer"
+            >
+              Read Primer
+            </button>
+          </div>
+        )}
         <p className="text-sm text-slate-300 whitespace-pre-line leading-relaxed">{m.story.trim()}</p>
 
         {m.grading_note && (

@@ -3,6 +3,7 @@ chapter: 9
 chapter_title: "Troubleshooting"
 order: 3
 title: "Worker Node Quarantine & Scheduling Failure"
+learn: "docs/learn/09-troubleshooting.md"
 cka_domain: "Troubleshooting"
 difficulty: "intermediate"
 par_minutes: 8

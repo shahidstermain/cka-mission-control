@@ -5,8 +5,18 @@ import CampaignMap from "./components/CampaignMap";
 import FieldManual from "./components/FieldManual";
 import Header from "./components/Header";
 import MissionPanel from "./components/MissionPanel";
+import PrimerDrawer from "./components/PrimerDrawer";
 import TopologyPanel from "./components/TopologyPanel";
-import type { CheatSection, CheckResult, MentorReport, MissionDetail, Overview, Readiness, Topology } from "./types";
+import type {
+  ChapterPrimer,
+  CheatSection,
+  CheckResult,
+  MentorReport,
+  MissionDetail,
+  Overview,
+  Readiness,
+  Topology,
+} from "./types";
 
 type Busy = "start" | "check" | "mentor" | "pause" | "resume" | "exit" | null;
 
@@ -20,6 +30,7 @@ export default function App() {
   const [topology, setTopology] = useState<Topology | null>(null);
   const [cheatsheet, setCheatsheet] = useState<CheatSection[]>([]);
   const [showManual, setShowManual] = useState(false);
+  const [activePrimer, setActivePrimer] = useState<ChapterPrimer | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [exited, setExited] = useState(false);
@@ -144,6 +155,14 @@ export default function App() {
       await Promise.all([loadOverview(), loadTopology()]);
     });
 
+  const handleOpenPrimer = async (chapter: number) => {
+    try {
+      setActivePrimer(await api<ChapterPrimer>(`/api/learn/${chapter}`));
+    } catch (e) {
+      setErrorMsg(errorText(e));
+    }
+  };
+
   const handleExit = () => {
     if (!window.confirm("Save progress, hibernate the cluster and shut down this dashboard?")) return;
     return run("exit", async () => {
@@ -188,7 +207,13 @@ export default function App() {
       )}
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        <CampaignMap overview={overview} readiness={readiness} selectedId={selectedId} onSelect={setSelectedId} />
+        <CampaignMap
+          overview={overview}
+          readiness={readiness}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onOpenPrimer={handleOpenPrimer}
+        />
         {detail ? (
           <MissionPanel
             detail={detail}
@@ -203,6 +228,7 @@ export default function App() {
             onCheck={handleCheck}
             onMentor={handleMentor}
             onUnlockHint={handleUnlockHint}
+            onOpenPrimer={handleOpenPrimer}
           />
         ) : (
           <main className="lg:col-span-5 p-5 text-sm text-slate-500">
@@ -213,6 +239,7 @@ export default function App() {
       </div>
 
       {showManual && <FieldManual sections={cheatsheet} onClose={() => setShowManual(false)} />}
+      {activePrimer && <PrimerDrawer primer={activePrimer} onClose={() => setActivePrimer(null)} />}
     </div>
   );
 }

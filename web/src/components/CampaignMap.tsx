@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronRight, Clock, Lock } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronRight, Clock, Lock } from "lucide-react";
 import { DOMAIN_WEIGHTS } from "../api";
 import type { Chapter, Overview, Readiness } from "../types";
 import ReadinessCard from "./ReadinessCard";
@@ -8,9 +8,10 @@ interface Props {
   readiness: Readiness | null;
   selectedId: string;
   onSelect: (id: string) => void;
+  onOpenPrimer: (chapter: number) => void;
 }
 
-export default function CampaignMap({ overview, readiness, selectedId, onSelect }: Props) {
+export default function CampaignMap({ overview, readiness, selectedId, onSelect, onOpenPrimer }: Props) {
   const profile = overview?.profile;
   const chapters: Chapter[] = overview?.chapters ?? [];
   const domains = overview?.domains ?? {};
@@ -60,9 +61,21 @@ export default function CampaignMap({ overview, readiness, selectedId, onSelect 
       <div className="space-y-4">
         {chapters.map((ch) => (
           <div key={ch.chapter}>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
-              Ch {String(ch.chapter).padStart(2, "0")} · {ch.title}
-            </h2>
+            <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 truncate">
+                Ch {String(ch.chapter).padStart(2, "0")} · {ch.title}
+              </h2>
+              {ch.learn && (
+                <button
+                  onClick={() => onOpenPrimer(ch.chapter)}
+                  title={`Open Chapter ${ch.chapter} concept primer (${ch.learn})`}
+                  className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <BookOpen className="w-3 h-3" />
+                  Learn
+                </button>
+              )}
+            </div>
             <div className="space-y-1">
               {ch.missions.map((m) => {
                 const selected = m.id === selectedId;

@@ -3,6 +3,7 @@ chapter: 2
 chapter_title: "Scheduling"
 order: 5
 title: "ResourceQuotas, LimitRanges & PriorityClasses"
+learn: "docs/learn/02-scheduling.md"
 cka_domain: "Workloads & Scheduling"
 difficulty: "intermediate"
 par_minutes: 9

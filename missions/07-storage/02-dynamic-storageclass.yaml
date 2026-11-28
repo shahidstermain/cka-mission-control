@@ -3,6 +3,7 @@ chapter: 7
 chapter_title: "Storage"
 order: 2
 title: "Dynamic Provisioning & CSI StorageClasses"
+learn: "docs/learn/07-storage.md"
 cka_domain: "Storage"
 difficulty: "intermediate"
 par_minutes: 7

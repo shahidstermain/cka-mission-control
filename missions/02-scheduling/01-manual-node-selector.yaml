@@ -3,6 +3,7 @@ chapter: 2
 chapter_title: "Scheduling"
 order: 1
 title: "Manual Scheduling (nodeName) & Node Selectors"
+learn: "docs/learn/02-scheduling.md"
 cka_domain: "Workloads & Scheduling"
 difficulty: "beginner"
 par_minutes: 7

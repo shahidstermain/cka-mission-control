@@ -3,6 +3,7 @@ chapter: 3
 chapter_title: "Logging & Monitoring"
 order: 2
 title: "Multi-Container Log Forensics"
+learn: "docs/learn/03-logging-monitoring.md"
 cka_domain: "Troubleshooting"
 difficulty: "beginner"
 par_minutes: 5

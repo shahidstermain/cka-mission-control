@@ -3,6 +3,7 @@ export type PowerState = "running" | "paused" | "missing" | "starting";
 export interface MissionSummary {
   id: string;
   title: string;
+  learn?: string | null;
   cka_domain: string;
   difficulty: string;
   par_minutes: number;
@@ -16,6 +17,7 @@ export interface MissionSummary {
 export interface Chapter {
   chapter: number;
   title: string;
+  learn?: string | null;
   missions: MissionSummary[];
 }
 
@@ -53,6 +55,7 @@ export interface MissionDetail {
     chapter: number;
     chapter_title: string;
     title: string;
+    learn?: string | null;
     cka_domain: string;
     difficulty: string;
     par_minutes: number;
@@ -155,4 +158,10 @@ export interface CheatSection {
   id: string;
   title: string;
   items: { label: string; cmd: string }[];
+}
+
+export interface ChapterPrimer {
+  chapter: number;
+  path: string;
+  markdown: string;
 }

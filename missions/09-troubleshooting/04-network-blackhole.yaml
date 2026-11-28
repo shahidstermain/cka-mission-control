@@ -3,6 +3,7 @@ chapter: 9
 chapter_title: "Troubleshooting"
 order: 4
 title: "Cross-Namespace Network Blackhole"
+learn: "docs/learn/09-troubleshooting.md"
 cka_domain: "Troubleshooting"
 difficulty: "advanced"
 par_minutes: 9

@@ -3,6 +3,7 @@ chapter: 4
 chapter_title: "Application Lifecycle Management"
 order: 4
 title: "Helm Releases & Kustomize Overlays"
+learn: "docs/learn/04-app-lifecycle.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "intermediate"
 par_minutes: 9

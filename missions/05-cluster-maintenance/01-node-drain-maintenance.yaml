@@ -3,6 +3,7 @@ chapter: 5
 chapter_title: "Cluster Maintenance"
 order: 1
 title: "Graceful Node Maintenance (Drain & Cordon)"
+learn: "docs/learn/05-cluster-maintenance.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "intermediate"
 par_minutes: 6

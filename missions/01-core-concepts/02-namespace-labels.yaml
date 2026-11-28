@@ -3,6 +3,7 @@ chapter: 1
 chapter_title: "Core Concepts"
 order: 2
 title: "Namespace Isolation & Label Surgery"
+learn: "docs/learn/01-core-concepts.md"
 cka_domain: "Workloads & Scheduling"
 difficulty: "beginner"
 par_minutes: 6

@@ -3,6 +3,7 @@ chapter: 11
 chapter_title: CKA Final Mock Exam
 order: 1
 title: NebulaOps CKA Mock Exam A (120 min, 66% pass)
+learn: "docs/learn/11-mock-exams.md"
 cka_domain: Mixed
 difficulty: exam
 par_minutes: 120

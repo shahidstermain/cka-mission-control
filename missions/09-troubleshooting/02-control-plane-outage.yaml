@@ -3,6 +3,7 @@ chapter: 9
 chapter_title: "Troubleshooting"
 order: 2
 title: "Control Plane Outage (Broken Static Pod)"
+learn: "docs/learn/09-troubleshooting.md"
 cka_domain: "Troubleshooting"
 difficulty: "advanced"
 par_minutes: 10

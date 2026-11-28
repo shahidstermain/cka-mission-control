@@ -3,6 +3,7 @@ chapter: 8
 chapter_title: "Networking"
 order: 4
 title: "CRDs, Custom Resources & CRI/CNI Extension Recon"
+learn: "docs/learn/08-networking.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "intermediate"
 par_minutes: 8

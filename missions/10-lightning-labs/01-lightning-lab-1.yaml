@@ -3,6 +3,7 @@ chapter: 10
 chapter_title: "Lightning Labs"
 order: 1
 title: "Lightning Lab 1 (5 Speed Tasks)"
+learn: "docs/learn/10-lightning-labs.md"
 cka_domain: "Mixed"
 difficulty: "exam"
 par_minutes: 15

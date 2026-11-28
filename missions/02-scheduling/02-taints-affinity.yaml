@@ -3,6 +3,7 @@ chapter: 2
 chapter_title: "Scheduling"
 order: 2
 title: "Taints, Tolerations & Node Affinity"
+learn: "docs/learn/02-scheduling.md"
 cka_domain: "Workloads & Scheduling"
 difficulty: "intermediate"
 par_minutes: 8

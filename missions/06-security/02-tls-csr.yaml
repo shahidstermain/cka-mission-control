@@ -3,6 +3,7 @@ chapter: 6
 chapter_title: "Security"
 order: 2
 title: "TLS Client Key, CSR Submission & Approval"
+learn: "docs/learn/06-security.md"
 cka_domain: "Cluster Architecture, Installation & Configuration"
 difficulty: "advanced"
 par_minutes: 10
