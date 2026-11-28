@@ -32,6 +32,7 @@ flowchart LR
 
 ## Next in Chapter 11
 
-1. **Check understanding**: `cka quiz 11`
-2. **Full 120-minute exams**: `cka start 11-cka-mock-exam`, `cka start 11-cka-mock-exam-b`
-3. **Measure readiness**: `cka readiness`
+1. **Spaced review**: `cka review 11` (3 questions from Chapters 1-10)
+2. **Final mock exams** (exam mode, 66% to pass): `11-cka-mock-exam`, `11-cka-mock-exam-b`
+3. **Chapter quiz (80%)**: `cka quiz 11`
+4. **Check where you stand**: `cka readiness` (target 85%+ with a mock exam passed unassisted)

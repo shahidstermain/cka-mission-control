@@ -73,6 +73,7 @@ spec:
 
 ## Next in Chapter 2
 
-1. **Check understanding**: `cka quiz 2`
-2. **Practice labs**: `02-manual-node-selector`, `02-taints-affinity`, `02-resources-daemonset`, `02-static-pods`, `02-quotas-limits-priority`, `02-custom-scheduler`
-3. **Chapter checkpoint exam**: `cka start 02-checkpoint-scheduling`
+1. **Spaced review**: `cka review 2` (3 questions from Chapter 1)
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `02-manual-node-selector`, `02-taints-affinity`, `02-resources-daemonset`, `02-static-pods`, `02-quotas-limits-priority`, `02-custom-scheduler`
+3. **Chapter quiz (80%)**: `cka quiz 2`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 02-checkpoint-scheduling` (or skip ahead with `cka testout 2`)

@@ -39,5 +39,6 @@ flowchart LR
 
 ## Next in Chapter 10
 
-1. **Check understanding**: `cka quiz 10`
-2. **Timed drills**: `cka start 10-lightning-lab-1`, `cka start 10-lightning-lab-2`
+1. **Spaced review**: `cka review 10` (3 questions from Chapters 1-9)
+2. **Timed labs** (exam mode): `10-lightning-lab-1`, `10-lightning-lab-2`
+3. **Chapter quiz (80%)**: `cka quiz 10`

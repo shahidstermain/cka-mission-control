@@ -65,6 +65,8 @@ The server binds to **localhost only**.
 |---|---|
 | `cka selftest [id] [--chapter N]` | Ignores section gating. For each mission: start it, assert it does **not** already pass (an unreachable API server during that pre-check counts as not passing), run `solution_script`, poll until it passes (up to `selftest_timeout`), then restore the baseline. Uses a temporary database, so your progress is untouched. Takes a while and mutates the lab cluster. |
 
+Contributors: `python scripts/gen_curriculum.py` regenerates `docs/curriculum.md` and each primer's "Next in Chapter N" list from the missions; `--check` exits 1 when they are stale (a test runs it).
+
 ## Scoring
 
 ```text

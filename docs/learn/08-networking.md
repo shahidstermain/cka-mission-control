@@ -118,6 +118,7 @@ kubectl get crd
 
 ## Next in Chapter 8
 
-1. **Check understanding**: `cka quiz 8`
-2. **Practice labs**: `08-service-coredns`, `08-ingress-routing`, `08-gateway-api`, `08-crd-cni-inspect`
-3. **Chapter checkpoint exam**: `cka start 08-checkpoint-networking`
+1. **Spaced review**: `cka review 8` (3 questions from Chapters 1-7)
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `08-service-coredns`, `08-ingress-routing`, `08-gateway-api`, `08-crd-cni-inspect`, `08-nodeport-external-egress`, `08-operator-reconcile`
+3. **Chapter quiz (80%)**: `cka quiz 8`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 08-checkpoint-networking` (or skip ahead with `cka testout 8`)

@@ -2,6 +2,8 @@
 
 Each curriculum chapter is a **section**. You finish a whole section, and prove you understood it, before the next one opens. Chapter 1 is open from the start.
 
+![A chapter opens with a spaced review, then its labs in order with a micro-check after each, the chapter quiz at 80%, and the checkpoint at 66% without hints. cka testout jumps to the checkpoint.](images/section-gate-flow.svg)
+
 ## What clears a section
 
 | Requirement | Pass mark | Retries |
@@ -51,6 +53,7 @@ Upgrading never takes progress away:
 - The mission that was active when you upgraded stays playable (`cka check`, `cka reset`), even if its chapter would now be locked.
 - Completed missions are always replayable.
 - Once a section is cleared it stays cleared, even if new missions are added to it later.
+- New missions added to a chapter you have **not** cleared yet join its checklist (they open in order, and the checkpoint waits for them). Missions you already completed in that chapter stay completed.
 
 The database change is additive: two new tables (`section_progress`, `mission_microchecks`) and one new column (`state.active_assisted`). Nothing existing is altered or dropped.
 

@@ -128,6 +128,7 @@ kubeadm token create --print-join-command
 
 ## Next in Chapter 5
 
-1. **Check understanding**: `cka quiz 5`
-2. **Practice labs**: `05-node-drain-maintenance`, `05-etcd-backup`, `05-etcd-restore`, `05-kubeadm-ops`
-3. **Chapter checkpoint exam**: `cka start 05-checkpoint-maintenance`
+1. **Spaced review**: `cka review 5` (3 questions from Chapters 1-4)
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `05-node-drain-maintenance`, `05-etcd-backup`, `05-etcd-restore`, `05-kubeadm-ops`, `05-etcd-live-cutover`
+3. **Chapter quiz (80%)**: `cka quiz 5`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 05-checkpoint-maintenance` (or skip ahead with `cka testout 5`)

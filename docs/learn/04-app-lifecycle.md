@@ -54,6 +54,7 @@ kubectl apply -k ./kustomize/overlays/prod -n lab-04-pkg
 
 ## Next in Chapter 4
 
-1. **Check understanding**: `cka quiz 4`
-2. **Practice labs**: `04-rolling-rollback`, `04-config-secrets`, `04-native-sidecar-init`, `04-helm-kustomize`
-3. **Chapter checkpoint exam**: `cka start 04-checkpoint-lifecycle`
+1. **Spaced review**: `cka review 4` (3 questions from Chapters 1-3)
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `04-rolling-rollback`, `04-config-secrets`, `04-native-sidecar-init`, `04-helm-kustomize`
+3. **Chapter quiz (80%)**: `cka quiz 4`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 04-checkpoint-lifecycle` (or skip ahead with `cka testout 4`)

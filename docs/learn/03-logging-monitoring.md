@@ -56,6 +56,7 @@ kubectl -n lab-03-hpa autoscale deployment pulse-api --cpu-percent=50 --min=2 --
 
 ## Next in Chapter 3
 
-1. **Check understanding**: `cka quiz 3`
-2. **Practice labs**: `03-metrics-hog-hunt`, `03-log-forensics`, `03-hpa-autoscaling`
-3. **Chapter checkpoint exam**: `cka start 03-checkpoint-monitoring`
+1. **Spaced review**: `cka review 3` (3 questions from Chapters 1-2)
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `03-metrics-hog-hunt`, `03-log-forensics`, `03-hpa-autoscaling`
+3. **Chapter quiz (80%)**: `cka quiz 3`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 03-checkpoint-monitoring` (or skip ahead with `cka testout 3`)

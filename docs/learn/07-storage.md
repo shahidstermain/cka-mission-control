@@ -61,6 +61,7 @@ kubectl -n lab-07-sc describe pvc fast-claim
 
 ## Next in Chapter 7
 
-1. **Check understanding**: `cka quiz 7`
-2. **Practice labs**: `07-static-pv-pvc`, `07-dynamic-storageclass`
-3. **Chapter checkpoint exam**: `cka start 07-checkpoint-storage`
+1. **Spaced review**: `cka review 7` (3 questions from Chapters 1-6)
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `07-static-pv-pvc`, `07-dynamic-storageclass`
+3. **Chapter quiz (80%)**: `cka quiz 7`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 07-checkpoint-storage` (or skip ahead with `cka testout 7`)

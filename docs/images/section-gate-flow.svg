@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="t d">
+  <title id="t">How a chapter is cleared</title>
+  <desc id="d">Each chapter opens with a spaced review of earlier chapters, then its labs in order, each followed by a two-question micro-check. Next comes the chapter quiz at 80 percent, then the checkpoint exam at 66 percent in exam mode without hints. Passing clears the chapter and unlocks the next one. A wrong micro-check or quiz answer points back to the primer heading to re-read. cka testout jumps straight to the checkpoint; the quiz is still required and skipped labs earn no XP.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#64748b"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#4ade80"/>
+    </marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#f87171"/>
+    </marker>
+    <marker id="av" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#a78bfa"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .sub { fill: #94a3b8; font-size: 13px; }
+    .h { font-size: 18px; font-weight: 700; }
+  </style>
+  <rect width="960" height="420" rx="16" fill="#0b1220" stroke="#1e293b"/>
+  <text x="36" y="40" font-size="20" font-weight="700">How a chapter is cleared</text>
+  <text x="36" y="60" class="sub">Chapters 1-9. Chapters 10 and 11 have no checkpoint: their timed labs plus the quiz clear them.</text>
+
+  <!-- 1 review -->
+  <rect x="36" y="84" width="160" height="136" rx="12" fill="#0f172a" stroke="#22d3ee"/>
+  <circle cx="62" cy="110" r="14" fill="#22d3ee"/><text x="62" y="115" text-anchor="middle" font-size="14" font-weight="700" style="fill:#0b1220">1</text>
+  <text x="84" y="115" class="h">Review</text>
+  <text x="50" y="146" class="mono" font-size="13" style="fill:#67e8f9">cka review N</text>
+  <text x="50" y="170" class="sub">2 of 3 questions from</text>
+  <text x="50" y="188" class="sub">earlier chapters</text>
+  <text x="50" y="206" class="sub">(Chapter 2 onward)</text>
+
+  <!-- 2 labs -->
+  <rect x="218" y="84" width="160" height="136" rx="12" fill="#0f172a" stroke="#22d3ee"/>
+  <circle cx="244" cy="110" r="14" fill="#22d3ee"/><text x="244" y="115" text-anchor="middle" font-size="14" font-weight="700" style="fill:#0b1220">2</text>
+  <text x="266" y="115" class="h">Labs</text>
+  <text x="232" y="146" class="mono" font-size="13" style="fill:#67e8f9">cka start &lt;id&gt;</text>
+  <text x="232" y="170" class="sub">In order. Each one opens</text>
+  <text x="232" y="188" class="sub">after the previous lab's</text>
+  <text x="232" y="206" class="sub">micro-check is passed</text>
+
+  <!-- 3 quiz -->
+  <rect x="400" y="84" width="160" height="136" rx="12" fill="#0f172a" stroke="#22d3ee"/>
+  <circle cx="426" cy="110" r="14" fill="#22d3ee"/><text x="426" y="115" text-anchor="middle" font-size="14" font-weight="700" style="fill:#0b1220">3</text>
+  <text x="448" y="115" class="h">Quiz</text>
+  <text x="414" y="146" class="mono" font-size="13" style="fill:#67e8f9">cka quiz N</text>
+  <text x="414" y="170" class="sub">5 questions drawn from</text>
+  <text x="414" y="188" class="sub">the pool; 80% to pass,</text>
+  <text x="414" y="206" class="sub">retry with new questions</text>
+
+  <!-- 4 checkpoint -->
+  <rect x="582" y="84" width="160" height="136" rx="12" fill="#0f172a" stroke="#f59e0b"/>
+  <circle cx="608" cy="110" r="14" fill="#f59e0b"/><text x="608" y="115" text-anchor="middle" font-size="14" font-weight="700" style="fill:#0b1220">4</text>
+  <text x="630" y="115" class="h">Checkpoint</text>
+  <text x="596" y="146" class="mono" font-size="13" style="fill:#fcd34d">cka start &lt;id&gt;</text>
+  <text x="596" y="170" class="sub">Exam mode, 66% to pass,</text>
+  <text x="596" y="188" class="sub">no hints, Mentor or</text>
+  <text x="596" y="206" class="sub">revealed solution</text>
+
+  <!-- 5 cleared -->
+  <rect x="764" y="84" width="160" height="136" rx="12" fill="#0f172a" stroke="#4ade80"/>
+  <circle cx="790" cy="110" r="14" fill="#4ade80"/><text x="790" y="115" text-anchor="middle" font-size="14" font-weight="700" style="fill:#0b1220">✓</text>
+  <text x="812" y="115" class="h">Cleared</text>
+  <text x="778" y="146" font-size="13" style="fill:#86efac">Next chapter unlocks</text>
+  <text x="778" y="170" class="sub">Stays cleared, even if</text>
+  <text x="778" y="188" class="sub">new labs are added;</text>
+  <text x="778" y="206" class="sub">free replay of every lab</text>
+
+  <!-- main arrows -->
+  <line x1="197" y1="152" x2="216" y2="152" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="379" y1="152" x2="398" y2="152" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="561" y1="152" x2="580" y2="152" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="743" y1="152" x2="762" y2="152" stroke="#4ade80" stroke-width="2" marker-end="url(#ag)"/>
+
+  <!-- micro-check / quiz retry loop -->
+  <path d="M298 221 C298 262 480 262 480 221" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="5 4" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <rect x="236" y="262" width="312" height="58" rx="10" fill="#1f1315" stroke="#f87171"/>
+  <text x="252" y="285" font-size="13" style="fill:#fca5a5">Wrong answer? Retry as often as you like.</text>
+  <text x="252" y="306" class="sub">Each miss names the primer heading to re-read.</text>
+
+  <!-- test-out branch -->
+  <path d="M116 221 L116 370 L600 370 L600 223" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#av)"/>
+  <rect x="622" y="250" width="300" height="96" rx="10" fill="#17142a" stroke="#a78bfa"/>
+  <text x="636" y="273" class="mono" font-size="13" style="fill:#c4b5fd">cka testout N</text>
+  <text x="636" y="294" class="sub">Jump straight to the checkpoint.</text>
+  <text x="636" y="313" class="sub">Pass it unassisted: the labs count as</text>
+  <text x="636" y="332" class="sub">skipped (no XP). The quiz is still needed.</text>
+  <text x="130" y="392" class="sub">Already confident? Test out of the chapter.</text>
+</svg>

@@ -7,16 +7,18 @@ A mission is one YAML file in `missions/<NN-chapter-slug>/<NN-mission-slug>.yaml
 ![Each part of a mission YAML file maps to a card the learner sees: header, story, objectives, hints, solution, and a script that cka selftest runs](images/mission-anatomy.svg)
 
 ```yaml
-id: "01-imperative-launchpad"      # kebab-case, globally unique
+id: "01-imperative-launchpad"      # kebab-case, globally unique; NEVER rename (progress is keyed by id)
 chapter: 1
 chapter_title: "Core Concepts"
-order: 1                           # (chapter, order) must be unique
+order: 1                           # (chapter, order) must be unique; reorder with this, not filenames
+learn: "docs/learn/01-core-concepts.md"   # the chapter primer the briefing links to
 title: "Imperative Launchpad"
 cka_domain: "Workloads & Scheduling"   # one of the five CKA domains, or "Mixed"
 difficulty: "beginner"             # beginner | intermediate | advanced | exam
 par_minutes: 5                     # target time; beating it earns +20% XP
 xp: 120
 exam_mode: false                   # true: locks hints/solution, hard clock
+checkpoint: false                  # true: the chapter's checkpoint exam (exam_mode, pass_percentage 66, last order)
 pass_percentage: 100               # weighted objective score needed to pass
 story: |                           # the briefing. State EVERY name/path the grader checks.
   ...
@@ -105,3 +107,21 @@ cka start <your-mission-id>                         # play it yourself, in the d
 ```
 
 Before opening a PR, run `cka selftest --chapter <N>` for your chapter: ordering bugs (a mission that only works after another ran) show up there.
+
+## Fit it into the chapter
+
+Chapters are gated (see [Sections and gating](sections-and-gating.md)), so a new practice mission needs three more things:
+
+1. **A slot before the checkpoint.** Give it an `order` below the chapter's checkpoint and move the checkpoint's `order` up. The checkpoint must stay last; a lint test checks it.
+2. **A micro-check.** Add exactly two original questions under the mission id in `cka_labs/microchecks.py`. Each `see` must name a heading that exists in the chapter primer (a test checks this), so a wrong answer can point the learner somewhere useful. Checkpoints have no micro-check.
+3. **Docs.** Run `python scripts/gen_curriculum.py` to regenerate `docs/curriculum.md` and the primer's "Next in Chapter N" list (`--check` fails in CI when they are stale), then update any hand-written counts (README, diagrams).
+
+Quiz pools live in `cka_labs/quiz_bank.py`. Question ids are positional, so only ever **append** questions to a pool.
+
+## Node faults that can take the API down
+
+Some missions break etcd, the API server or a kubelet. Their `cleanup_command` runs before **every** mission start, with a 90-second limit, so:
+
+- Exit immediately when there is nothing to undo (keep the original files in a backup directory such as `/root/cka-backup/<mission>/` and test for it first).
+- Undo only what your fault changed (match the broken value), never "restore" a file the learner already fixed.
+- If you restart a control-plane component, wait for `curl -sk https://127.0.0.1:6443/readyz` to answer `ok` several times in a row (not `/livez`, which no longer covers etcd), within one deadline. `restore_baseline` also waits for `/readyz` after all node cleanups.

@@ -126,6 +126,6 @@ kubectl -n team-a patch serviceaccount default -p '{"imagePullSecrets":[{"name":
 ## Next in Chapter 6
 
 1. **Spaced review**: `cka review 6` (3 questions from Chapters 1-5)
-2. **Practice labs, in order, each followed by its micro-check**: `06-kubeconfig-contexts`, `06-tls-csr`, `06-rbac-lockdown`, `06-security-context`, `06-network-policy`
+2. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `06-kubeconfig-contexts`, `06-tls-csr`, `06-rbac-lockdown`, `06-clusterroles-serviceaccounts`, `06-registry-secrets-cert-audit`, `06-security-context`, `06-network-policy`
 3. **Chapter quiz (80%)**: `cka quiz 6`
-4. **Chapter checkpoint exam (66%, no hints)**: `cka start 06-checkpoint-security`
+4. **Chapter checkpoint exam (66%, no hints)**: `cka start 06-checkpoint-security` (or skip ahead with `cka testout 6`)

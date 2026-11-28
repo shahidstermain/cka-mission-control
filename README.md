@@ -4,10 +4,10 @@
 
 ### Learn Kubernetes by fixing a real cluster, not by watching videos.
 
-**41 hands-on missions · a live 3-node cluster on your laptop · auto-graded against the real API server · a Mentor that reads *your* cluster and coaches you when you're stuck**
+**58 hands-on missions · a live 3-node cluster on your laptop · auto-graded against the real API server · a Mentor that reads *your* cluster and coaches you when you're stuck**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Missions](https://img.shields.io/badge/missions-41-8A2BE2)
+![Missions](https://img.shields.io/badge/missions-58-8A2BE2)
 ![Kubernetes](https://img.shields.io/badge/kubernetes-v1.3x-326CE5?logo=kubernetes&logoColor=white)
 ![CKA](https://img.shields.io/badge/exam-CKA-0A66C2)
 ![Runs on](https://img.shields.io/badge/runs%20on-Kind%20%2B%20Podman-FFD43B)
@@ -54,13 +54,14 @@ K8s Mission Control gives you exactly that, locally and for free:
 
 | | |
 |---|---|
-| **41 missions, 11 chapters** | From `kubectl run` to etcd disaster recovery, plus two 15-min lightning labs and two full 120-min mock exams. 150 auto-graded objectives, ~9,900 XP. |
+| **58 missions, 11 chapters** | 45 practice labs from `kubectl run` to a live etcd cutover, 9 chapter checkpoints, two 15-min lightning labs and two full 120-min mock exams. 237 auto-graded objectives, ~14,600 XP. |
 | **Real cluster, real faults** | 3-node Kind cluster on Podman with Calico (NetworkPolicies truly enforce), Metrics Server, Gateway API CRDs, etcd tooling. Missions break kubelets, static pods and DNS for real. |
 | **Verifies outcomes, not commands** | 16 check types (`pod_running`, `rbac_can_i`, `service_endpoints`, `connectivity_check`, `helm_release`, `hpa_state`, …) query the cluster. Any valid solution passes. |
 | **🧭 The Mentor** | Live-cluster-aware coaching with stuck detection (time vs par + failed checks). [Details](#-the-mentor). |
 | **3-tier hints with a real cost** | Nudge (free) → Pattern (-10% XP) → Full solution (-25% XP). Finishing under par earns +20%. |
 | **📈 CKA readiness score** | One exam-weighted number for "could I pass today?", your weakest domain, the next mission to play, and a badge to share. [Details](#-how-ready-are-you). |
 | **Exam Mode** | Hints and solutions locked, hard clock, work after time-up doesn't count. |
+| **Chapters that unlock in order** | Graded quizzes (80%), two-question micro-checks after every lab, spaced review of earlier chapters, and a 66% checkpoint without hints clear each chapter. Confident already? `cka testout`. [Details](docs/sections-and-gating.md). |
 | **Dashboard + CLI** | Gamified React dashboard (campaign map, live cluster topology, field manual) *and* a full `cka` CLI. |
 | **Pause without losing anything** | `cka pause` freezes the timer **and hibernates Kind + the Podman VM** (reclaims ~6 GB RAM). `cka resume` continues to the second. |
 | **Self-testing missions** | Every mission ships a reference solution; `cka selftest` proves it's solvable and gradable on a live cluster. |
@@ -155,24 +156,26 @@ More: [docs/mentor.md](docs/mentor.md)
 Mapped to the five CKA domains and their exam weights.
 
 <p align="center">
-  <img src="docs/images/curriculum-roadmap.svg" alt="Roadmap of 11 chapters: chapters 1 to 8 teach the pieces, chapter 9 is Troubleshooting, chapters 10 and 11 are Exam Mode lightning labs and mock exams." width="900">
+  <img src="docs/images/curriculum-roadmap.svg" alt="Roadmap of 11 chapters: chapters 1 to 8 teach the pieces, chapter 9 is Troubleshooting, each ends with a checkpoint, and chapters 10 and 11 are Exam Mode lightning labs and mock exams." width="900">
 </p>
 
 <p align="center">
-  <img src="docs/images/exam-weights.svg" alt="Exam weights: Troubleshooting 30% with 7 missions, Cluster architecture 25% with 13, Services and networking 20% with 4, Workloads and scheduling 15% with 11, Storage 10% with 2." width="900">
+  <img src="docs/images/exam-weights.svg" alt="Exam weights: Troubleshooting 30% with 12 missions, Cluster architecture 25% with 19, Services and networking 20% with 6, Workloads and scheduling 15% with 14, Storage 10% with 3 (checkpoints included)." width="900">
 </p>
 
-| # | Chapter | Missions | Highlights |
+Each of chapters 1-9 also ends with a short exam-mode **checkpoint** (66% to pass, no hints).
+
+| # | Chapter | Labs | Highlights |
 |---|---------|:--:|---|
 | 1 | Core Concepts | 4 | Imperative speed, namespaces & labels, control-plane recon, JSONPath reports |
 | 2 | Scheduling | 6 | nodeName/nodeSelector, taints & affinity, DaemonSets, static pods, quotas & priority, **custom scheduler** |
 | 3 | Logging & Monitoring | 3 | Metrics Server hog hunt, multi-container log forensics, HPA v2 |
 | 4 | App Lifecycle | 4 | Rolling update + rollback, ConfigMaps/Secrets, native sidecars, Helm & Kustomize |
-| 5 | Cluster Maintenance | 4 | Drain/cordon, **etcd backup**, **etcd restore**, kubeadm certs/tokens/upgrade plan |
-| 6 | Security | 5 | RBAC lockdown, CSR flow, SecurityContexts, kubeconfig contexts, **zero-trust NetworkPolicies** |
+| 5 | Cluster Maintenance | 5 | Drain/cordon, **etcd backup**, **etcd restore**, kubeadm certs/tokens/upgrade plan, **live etcd cutover** |
+| 6 | Security | 7 | Kubeconfig contexts, CSR flow, RBAC lockdown, ClusterRoles & ServiceAccount tokens, registry pull secrets & cert audit, SecurityContexts, **zero-trust NetworkPolicies** |
 | 7 | Storage | 2 | Static PV/PVC, dynamic StorageClass |
-| 8 | Networking | 4 | CoreDNS outage, Ingress, **Gateway API**, CRDs/CNI/CRI |
-| 9 | Troubleshooting | 5 | Broken app trio, **control-plane outage**, worker quarantine, network blackhole, **dead kubelet** |
+| 8 | Networking | 6 | CoreDNS outage, Ingress, **Gateway API**, CRDs/CNI/CRI, NodePort + selectorless Service + egress policy, **operator (CRD + controller)** |
+| 9 | Troubleshooting | 8 | Broken app trio, **control-plane outage**, worker quarantine, network blackhole, **dead kubelet**, Pending storage + crash forensics, **API server + controller-manager down**, broken kubelet config + kube-proxy |
 | 10 | Lightning Labs | 2 | 15-minute mixed speed drills (Exam Mode) |
 | 11 | Mock Exams | 2 | **Two full 120-minute, 66%-to-pass exams** (Exam Mode) |
 
@@ -180,7 +183,7 @@ Full table with par times and XP: [docs/curriculum.md](docs/curriculum.md)
 
 ## 📈 How ready are you?
 
-"I finished 30 of 41 missions" doesn't tell you whether you'd pass. If the 11 you skipped are Troubleshooting, you've skipped the domain worth 30% of the exam. `cka readiness` gives you one honest number instead:
+"I finished 40 of 58 missions" doesn't tell you whether you'd pass. If the 18 you skipped are Troubleshooting, you've skipped the domain worth 30% of the exam. `cka readiness` gives you one honest number instead:
 
 <p align="center">
   <img src="docs/images/readiness-score.svg" alt="Readiness is 80% exam-weighted domain mastery plus 20% best mock exam, shown on a scale from Building foundations below 40, to Getting there, Almost there at 70, and Exam ready at 85." width="900">
@@ -200,6 +203,7 @@ Full table with par times and XP: [docs/curriculum.md](docs/curriculum.md)
 - **Hints cost readiness.** A mission solved with the tier-2 hint is worth 70%, with tier 3 40%. The exam has no hints.
 - **"Exam ready" has to be earned.** It needs 85%+ *and* a mock exam passed without hints.
 - **It tells you what to do next**: the mission in the domain with the most exam points still on the table.
+- **Quizzes are shown next to it, not inside it.** Checkpoints are exam-mode missions, so they count toward their domain's mastery like any other mission; quiz scores never change the readiness number.
 
 Share your progress. `cka readiness --share` (or **Copy my readiness badge** in the dashboard) gives you a badge for your GitHub profile, LinkedIn or blog:
 
@@ -207,11 +211,11 @@ Share your progress. `cka readiness --share` (or **Copy my readiness badge** in 
 
 ## ⏱️ Exam Mode
 
-Chapters 10 and 11 run like the real thing:
+Chapters 10 and 11, and every chapter checkpoint, run like the real thing:
 
 - Hints and the solution are **locked** (override with `--force`, which forfeits the unassisted run).
 - The clock is **hard**: if you pass the checks after time is up, the attempt still fails.
-- Mock exams are scored per objective with a **66%** pass mark.
+- Mock exams and checkpoints are scored per objective with a **66%** pass mark.
 
 ## 🗺️ How it works
 
@@ -249,7 +253,9 @@ Missions are **declarative YAML**: setup, graded objectives, hints, a reference 
 
 ```text
 cka cluster up|down|pause|resume|status     manage the lab cluster
-cka list [--chapter N]                      campaign + your progress
+cka list [--chapter N]                      campaign + your progress (locked, in progress, cleared)
+cka sections | quiz N | review N            chapter gates, graded quiz, spaced review
+cka microcheck [id]   cka testout N         post-lab micro-check; skip ahead via the checkpoint
 cka start <id>   cka reset                  (re)seed a mission from a clean baseline
 cka check                                   grade the live cluster
 cka mentor                                  live-cluster coaching (free)
@@ -266,7 +272,7 @@ Reference: [docs/cli-reference.md](docs/cli-reference.md)
 
 ## 🧪 Quality
 
-- `pytest` covers the engine, verifiers, Mentor, DB (timer freeze, migrations), API (exam-mode locks, pause) and a **mission lint** (unique slots, 3 hint tiers, cluster-scoped cleanup declared, exam stories state every checked name).
+- `pytest` covers the engine, verifiers, Mentor, DB (timer freeze, migrations), API (exam-mode locks, pause, gating 403s), chapter gating, quizzes and a **mission lint** (unique slots, 3 hint tiers, cluster-scoped cleanup declared, exam stories state every checked name).
 - `cka selftest` runs every mission's reference solution against a live cluster and asserts that the mission does **not** pass before the solution and grades as passed after it, then restores the baseline.
 
 ## 🤝 Contributing
@@ -277,7 +283,7 @@ Missions are the easiest contribution: one YAML file.
   <img src="docs/images/mission-anatomy.svg" alt="Each part of a mission YAML file maps to what the learner sees: header, story card, graded objectives, three hint tiers, a solution write-up, and a solution script that cka selftest runs." width="900">
 </p>
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/writing-missions.md](docs/writing-missions.md). Ideas wanted: more troubleshooting scenarios, `kubeadm upgrade` on a real multi-version cluster, Linux/WSL bootstrap, Ingress controller missions.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/writing-missions.md](docs/writing-missions.md). Ideas wanted: more troubleshooting scenarios, `kubeadm upgrade` on a real multi-version cluster, Linux/WSL bootstrap, Ingress controller missions, a local registry for authenticated pulls.
 
 ## 🙏 Credits & license
 

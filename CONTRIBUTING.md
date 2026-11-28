@@ -27,13 +27,14 @@ A live cluster (`cka cluster up`) is only needed for `cka selftest`.
 2. Copy a similar mission into `missions/<NN-chapter>/<NN-slug>.yaml`; keep IDs, namespaces and check references aligned (kebab-case, chapter-number prefix).
 3. Declare everything that leaks: `cluster_resources`, `cleanup_workspace`, idempotent node `cleanup_command`s.
 4. Write a real `solution_script` and a learner-facing `solution_md`.
-5. Run:
+5. Place it before the chapter's checkpoint (`order`), add its two-question micro-check in `cka_labs/microchecks.py`, and regenerate the docs with `python scripts/gen_curriculum.py` (see [Fit it into the chapter](docs/writing-missions.md#fit-it-into-the-chapter)).
+6. Run:
    ```bash
    pytest -q
    cka selftest <your-mission-id>        # fails before, passes after, baseline restored
    cka selftest --chapter <N>            # catches ordering/leak bugs
    ```
-6. If you touched the dashboard, run `cd web && npm run build` (strict TypeScript) and attach a screenshot.
+7. If you touched the dashboard, run `cd web && npm run build` (strict TypeScript) and attach a screenshot.
 
 ## Pull request checklist
 
@@ -41,6 +42,7 @@ A live cluster (`cka cluster up`) is only needed for `cka selftest`.
 - [ ] `cka selftest` passes for every mission you added or changed (paste the summary line)
 - [ ] `npm run build` passes (if `web/` changed)
 - [ ] The mission `story` states every name/path the grader checks
+- [ ] New practice missions have a micro-check and sit before the checkpoint; `python scripts/gen_curriculum.py --check` passes
 - [ ] No secrets, no host-specific paths, images pinned
 - [ ] Cluster-affecting behavior (node faults, cluster-scoped objects) is called out in the PR description
 - [ ] No content copied from third-party courses or books. Original scenarios only. If you were inspired by a source, credit it in [CREDITS.md](CREDITS.md)

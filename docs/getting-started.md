@@ -100,6 +100,10 @@ cka check
 3. `cka solution` shows the write-up after you complete the mission.
 4. `cka reset` re-seeds the mission from a clean baseline.
 
+### What opens next
+
+The 58 missions are grouped into 11 chapters that unlock in order. After a mission passes, answer its two-question micro-check (`cka microcheck`) to open the next one. When a chapter's labs are done, pass its quiz (`cka quiz <chapter>`, 80%) and its checkpoint exam (66%, no hints) to unlock the next chapter. `cka sections` shows what is left; [sections-and-gating.md](sections-and-gating.md) has the full rules, including `cka testout` and `CKA_GATING=off`.
+
 ## 5. The dashboard
 
 ```bash
@@ -128,8 +132,8 @@ Your XP, streak and per-mission progress live in `~/.cka-mission-control/progres
 | Week | Focus |
 |---|---|
 | 1 | Chapters 1-3: imperative speed, scheduling, metrics/logs |
-| 2 | Chapters 4-6: rollouts, Helm, etcd, RBAC, NetworkPolicy |
-| 3 | Chapters 7-9: storage, networking, **all of troubleshooting (30% of the exam)** |
+| 2 | Chapters 4-6: rollouts, Helm, etcd backup and live cutover, PKI, RBAC, NetworkPolicy |
+| 3 | Chapters 7-9: storage, networking and operators, **all of troubleshooting (30% of the exam)** |
 | 4 | Chapter 10 lightning labs twice, then Chapter 11 mock exams under real conditions |
 
 Tip: on the second run of any mission, set yourself the par time and don't use the Mentor. Speed is half the exam.
@@ -138,4 +142,5 @@ Tip: on the second run of any mission, set yourself the par time and don't use t
 
 - [CLI reference](cli-reference.md)
 - [Curriculum map](curriculum.md)
+- [Sections and gating](sections-and-gating.md)
 - [Writing your own missions](writing-missions.md)

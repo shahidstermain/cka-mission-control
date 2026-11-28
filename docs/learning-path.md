@@ -3,8 +3,12 @@
 K8s Mission Control turns Kubernetes mastery into a three-part loop that repeats in every chapter:
 
 1. **LEARN**: read the chapter primer in `docs/learn/` (or run `cka learn <chapter>` in your terminal) to build the mental model from zero — why the objects exist, how the control loop reconciles state, diagrams, and the few commands that matter. Then take the graded chapter quiz (`cka quiz <chapter>`, 80% to pass, recorded).
-2. **PRACTICE**: run the chapter's guided hands-on missions (`cka start <id>`), use `cka mentor` if you get stuck, and verify against the live 3-node cluster (`cka check`).
-3. **EXAM**: pass the chapter's timed **Checkpoint Exam** (`exam_mode: true`, hints locked, hard clock) before moving on — then finish with Chapter 10 Lightning Labs and Chapter 11 Full Mock Exams.
+2. **PRACTICE**: run the chapter's guided hands-on missions in order (`cka start <id>`), use `cka mentor` if you get stuck, and verify against the live 3-node cluster (`cka check`). After each one, answer its two-question micro-check (`cka microcheck`).
+3. **EXAM**: pass the chapter's timed **Checkpoint Exam** (`exam_mode: true`, 66% to pass, hints locked, hard clock) to clear the chapter and unlock the next one, then finish with Chapter 10 Lightning Labs and Chapter 11 Full Mock Exams.
+
+From Chapter 2 on, each chapter opens with a three-question spaced review of earlier chapters (`cka review <chapter>`). The exact rules, test-out and what happens to existing progress are in [Sections and gating](sections-and-gating.md).
+
+![A chapter opens with a spaced review, then its labs in order with a micro-check after each, the chapter quiz at 80%, and the checkpoint at 66% without hints. cka testout jumps to the checkpoint.](images/section-gate-flow.svg)
 
 ## The Three-Part Loop & Course Roadmap
 
@@ -31,11 +35,11 @@ flowchart LR
 | 2 | [Scheduling](learn/02-scheduling.md) | Primer + `cka quiz 2` (~25m) | 6 labs (`02-manual-node-selector` … `02-custom-scheduler`) | `02-checkpoint-scheduling` (12m) | ~1.5h |
 | 3 | [Logging & Monitoring](learn/03-logging-monitoring.md) | Primer + `cka quiz 3` (~15m) | 3 labs (`03-metrics-hog-hunt` … `03-hpa-autoscaling`) | `03-checkpoint-monitoring` (10m) | ~45m |
 | 4 | [App Lifecycle](learn/04-app-lifecycle.md) | Primer + `cka quiz 4` (~25m) | 4 labs (`04-rolling-rollback` … `04-helm-kustomize`) | `04-checkpoint-lifecycle` (12m) | ~1.25h |
-| 5 | [Cluster Maintenance](learn/05-cluster-maintenance.md) | Primer + `cka quiz 5` (~25m) | 4 labs (`05-node-drain-maintenance` … `05-kubeadm-ops`) | `05-checkpoint-maintenance` (12m) | ~1.25h |
-| 6 | [Security](learn/06-security.md) | Primer + `cka quiz 6` (~30m) | 5 labs (`06-kubeconfig-contexts` → `06-tls-csr` → `06-rbac-lockdown` → … `06-network-policy`) | `06-checkpoint-security` (12m) | ~1.5h |
+| 5 | [Cluster Maintenance](learn/05-cluster-maintenance.md) | Primer + `cka quiz 5` (~30m) | 5 labs (`05-node-drain-maintenance` … `05-etcd-live-cutover`) | `05-checkpoint-maintenance` (12m) | ~1.5h |
+| 6 | [Security](learn/06-security.md) | Primer + `cka quiz 6` (~35m) | 7 labs (`06-kubeconfig-contexts` → `06-tls-csr` → `06-rbac-lockdown` → … `06-network-policy`) | `06-checkpoint-security` (12m) | ~2h |
 | 7 | [Storage](learn/07-storage.md) | Primer + `cka quiz 7` (~15m) | 2 labs (`07-static-pv-pvc`, `07-dynamic-storageclass`) | `07-checkpoint-storage` (10m) | ~45m |
-| 8 | [Networking](learn/08-networking.md) | Primer + `cka quiz 8` (~25m) | 4 labs (`08-service-coredns` … `08-crd-cni-inspect`) | `08-checkpoint-networking` (12m) | ~1.25h |
-| 9 | [Troubleshooting](learn/09-troubleshooting.md) | Primer + `cka quiz 9` (~25m) | 5 labs (`09-broken-app-trio` … `09-worker-kubelet-recovery`) | `09-checkpoint-troubleshooting` (14m) | ~1.5h |
+| 8 | [Networking](learn/08-networking.md) | Primer + `cka quiz 8` (~35m) | 6 labs (`08-service-coredns` … `08-operator-reconcile`) | `08-checkpoint-networking` (12m) | ~2h |
+| 9 | [Troubleshooting](learn/09-troubleshooting.md) | Primer + `cka quiz 9` (~25m) | 8 labs (`09-broken-app-trio` … `09-kubelet-config-kube-proxy`) | `09-checkpoint-troubleshooting` (14m) | ~2.25h |
 | 10 | [Lightning Labs](learn/10-lightning-labs.md) | Strategy + `cka quiz 10` (~10m) | — | `10-lightning-lab-1`, `10-lightning-lab-2` (15m each) | ~45m |
 | 11 | [Mock Exams](learn/11-mock-exams.md) | Strategy + `cka quiz 11` (~10m) | — | `11-cka-mock-exam`, `11-cka-mock-exam-b` (120m each) | ~4.25h |
 
@@ -44,13 +48,16 @@ flowchart LR
 ```bash
 # 1. LEARN: read the concept primer & test your mental model
 cka learn 1
-cka quiz 1
+cka review 2        # from Chapter 2 on: spaced review of earlier chapters
 
-# 2. PRACTICE: arm exam shell shortcuts and run the guided labs
+# 2. PRACTICE: arm exam shell shortcuts and run the guided labs, in order
 eval "$(cka env)"
 cka start 01-imperative-launchpad
 cka mentor          # optional live coaching if stuck
 cka check           # grades the live cluster
+cka microcheck      # two questions; opens the next lab
+cka quiz 1          # 80% to pass, recorded
+cka sections        # what is left before the checkpoint
 
 # 3. EXAM: prove mastery without hints under a real clock
 cka start 01-checkpoint-core

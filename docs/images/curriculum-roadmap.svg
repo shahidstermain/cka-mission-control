@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="t d">
   <title id="t">The 11-chapter roadmap</title>
-  <desc id="d">Chapters 1 to 8 teach the pieces: Core Concepts 4 missions, Scheduling 6, Logging and Monitoring 3, App Lifecycle 4, Cluster Maintenance 4, Security 5, Storage 2, Networking 4. Chapter 9 Troubleshooting has 5 missions. Chapters 10 and 11 are Exam Mode: 2 lightning labs and 2 full mock exams.</desc>
+  <desc id="d">Chapters 1 to 8 teach the pieces: Core Concepts 4 labs, Scheduling 6, Logging and Monitoring 3, App Lifecycle 4, Cluster Maintenance 5, Security 7, Storage 2, Networking 6. Chapter 9 Troubleshooting has 8 labs. Each of chapters 1 to 9 ends with a checkpoint exam. Chapters 10 and 11 are Exam Mode: 2 lightning labs and 2 full mock exams. A chapter unlocks when the previous one is cleared.</desc>
   <style>
     text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
     .sub { fill: #94a3b8; font-size: 12.5px; }
@@ -9,7 +9,7 @@
   </style>
   <rect width="960" height="470" rx="16" fill="#0b1220" stroke="#1e293b"/>
   <text x="40" y="38" font-size="20" font-weight="700">The road from kubectl run to a mock exam</text>
-  <text x="40" y="58" class="sub">41 missions in 11 chapters. Read left to right, then continue on the second row.</text>
+  <text x="40" y="58" class="sub">58 missions in 11 chapters. Each chapter unlocks when the one before it is cleared.</text>
 
   <!-- tracks -->
   <line x1="90" y1="136" x2="870" y2="136" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
@@ -18,32 +18,32 @@
 
   <!-- row 1: ch1..6 -->
   <circle cx="90" cy="136" r="26" fill="#22d3ee"/><text x="90" y="143" text-anchor="middle" class="n">1</text>
-  <text x="90" y="186" text-anchor="middle" class="t">Core Concepts</text><text x="90" y="204" text-anchor="middle" class="sub">4 missions</text>
+  <text x="90" y="186" text-anchor="middle" class="t">Core Concepts</text><text x="90" y="204" text-anchor="middle" class="sub">4 labs + checkpoint</text>
 
   <circle cx="246" cy="136" r="26" fill="#22d3ee"/><text x="246" y="143" text-anchor="middle" class="n">2</text>
-  <text x="246" y="186" text-anchor="middle" class="t">Scheduling</text><text x="246" y="204" text-anchor="middle" class="sub">6 missions</text>
+  <text x="246" y="186" text-anchor="middle" class="t">Scheduling</text><text x="246" y="204" text-anchor="middle" class="sub">6 labs + checkpoint</text>
 
   <circle cx="402" cy="136" r="26" fill="#22d3ee"/><text x="402" y="143" text-anchor="middle" class="n">3</text>
-  <text x="402" y="186" text-anchor="middle" class="t">Logging &amp;</text><text x="402" y="203" text-anchor="middle" class="t">Monitoring</text><text x="402" y="221" text-anchor="middle" class="sub">3 missions</text>
+  <text x="402" y="186" text-anchor="middle" class="t">Logging &amp;</text><text x="402" y="203" text-anchor="middle" class="t">Monitoring</text><text x="402" y="221" text-anchor="middle" class="sub">3 labs + checkpoint</text>
 
   <circle cx="558" cy="136" r="26" fill="#22d3ee"/><text x="558" y="143" text-anchor="middle" class="n">4</text>
-  <text x="558" y="186" text-anchor="middle" class="t">App Lifecycle</text><text x="558" y="204" text-anchor="middle" class="sub">4 missions</text>
+  <text x="558" y="186" text-anchor="middle" class="t">App Lifecycle</text><text x="558" y="204" text-anchor="middle" class="sub">4 labs + checkpoint</text>
 
   <circle cx="714" cy="136" r="26" fill="#22d3ee"/><text x="714" y="143" text-anchor="middle" class="n">5</text>
-  <text x="714" y="186" text-anchor="middle" class="t">Cluster</text><text x="714" y="203" text-anchor="middle" class="t">Maintenance</text><text x="714" y="221" text-anchor="middle" class="sub">4 missions</text>
+  <text x="714" y="186" text-anchor="middle" class="t">Cluster</text><text x="714" y="203" text-anchor="middle" class="t">Maintenance</text><text x="714" y="221" text-anchor="middle" class="sub">5 labs + checkpoint</text>
 
   <circle cx="870" cy="136" r="26" fill="#22d3ee"/><text x="870" y="143" text-anchor="middle" class="n">6</text>
-  <text x="870" y="186" text-anchor="middle" class="t">Security</text><text x="870" y="204" text-anchor="middle" class="sub">5 missions</text>
+  <text x="870" y="186" text-anchor="middle" class="t">Security</text><text x="870" y="204" text-anchor="middle" class="sub">7 labs + checkpoint</text>
 
   <!-- row 2: ch7..11 right to left -->
   <circle cx="870" cy="296" r="26" fill="#22d3ee"/><text x="870" y="303" text-anchor="middle" class="n">7</text>
-  <text x="870" y="346" text-anchor="middle" class="t">Storage</text><text x="870" y="364" text-anchor="middle" class="sub">2 missions</text>
+  <text x="870" y="346" text-anchor="middle" class="t">Storage</text><text x="870" y="364" text-anchor="middle" class="sub">2 labs + checkpoint</text>
 
   <circle cx="714" cy="296" r="26" fill="#22d3ee"/><text x="714" y="303" text-anchor="middle" class="n">8</text>
-  <text x="714" y="346" text-anchor="middle" class="t">Networking</text><text x="714" y="364" text-anchor="middle" class="sub">4 missions</text>
+  <text x="714" y="346" text-anchor="middle" class="t">Networking</text><text x="714" y="364" text-anchor="middle" class="sub">6 labs + checkpoint</text>
 
   <circle cx="558" cy="296" r="26" fill="#f59e0b"/><text x="558" y="303" text-anchor="middle" class="n">9</text>
-  <text x="558" y="346" text-anchor="middle" class="t">Troubleshooting</text><text x="558" y="364" text-anchor="middle" class="sub">5 missions</text>
+  <text x="558" y="346" text-anchor="middle" class="t">Troubleshooting</text><text x="558" y="364" text-anchor="middle" class="sub">8 labs + checkpoint</text>
 
   <circle cx="402" cy="296" r="26" fill="#f43f5e"/><text x="402" y="303" text-anchor="middle" class="n">10</text>
   <text x="402" y="346" text-anchor="middle" class="t">Lightning Labs</text><text x="402" y="364" text-anchor="middle" class="sub">2 x 15 min</text>

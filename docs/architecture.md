@@ -42,15 +42,17 @@ flowchart TB
 | `models.py` | Pydantic schema for missions, objectives, setup, results, profile. The mission file contract. |
 | `loader.py` | Reads and validates `missions/**/*.yaml`; ordering by `(chapter, order)`. |
 | `k8s.py` | Thin, safe wrappers over `kubectl`/`podman`. Always pins `--context kind-cka`. Pause/resume/destroy of the cluster and VM. |
-| `runner.py` | Orchestration: `restore_baseline`, `start_mission`, `verify_mission`, `mentor`. No I/O formatting. |
+| `runner.py` | Orchestration: `restore_baseline` (node cleanups, then a stable `/readyz`, then cluster objects), `start_mission` (gate check first), `verify_mission` (records checkpoint passes), `mentor`. No I/O formatting. |
 | `verifier.py` | 16 pure-ish check functions returning `(passed, message)`; `evaluate_objectives` fans them out. |
 | `mentor.py` | Stuck detection and report building. Pure functions, no cluster access (the runner supplies results). |
-| `db.py` | SQLite state: XP, streak, per-mission progress, active mission, **pause-aware timer**, failed-check counter. Schema migrations are additive `ALTER TABLE`s. |
+| `db.py` | SQLite state: XP, streak, per-mission progress, active mission, **pause-aware timer**, failed-check counter, per-chapter section progress (quiz, review, checkpoint, cleared) and micro-check results. Schema migrations are additive (`ALTER TABLE ADD COLUMN`, `CREATE TABLE IF NOT EXISTS`). |
+| `gating.py` | Section gating: pure `compute_sections` decides which chapters and missions are open and why; `Gate` wraps it for the runner, CLI and API (start checks, test-out, graded quiz/review/micro-check attempts). `CKA_GATING=off` disables enforcement. |
+| `quizzes.py`, `quiz_bank.py`, `microchecks.py` | Seeded quiz draws and grading; the chapter quiz pools; the two-question micro-check per practice mission. |
 | `server.py` | FastAPI routes + static serving of `web/dist`. Localhost only. |
 | `cli.py` | Typer commands and Rich rendering. |
 | `cheatsheet.py` | Field Manual content shared by CLI and API. |
 
-Dependency direction: `cli`/`server` → `runner` → (`verifier`, `mentor`, `db`, `k8s`, `loader`) → `models`. Nothing below `runner` imports a presentation layer.
+Dependency direction: `cli`/`server` → `runner` → (`gating`, `verifier`, `mentor`, `db`, `k8s`, `loader`) → `models`. Nothing below `runner` imports a presentation layer.
 
 ## The baseline-restore contract
 

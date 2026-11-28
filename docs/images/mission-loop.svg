@@ -20,7 +20,7 @@
   </style>
   <rect width="960" height="350" rx="16" fill="#0b1220" stroke="#1e293b"/>
   <text x="40" y="40" font-size="20" font-weight="700">The mission loop</text>
-  <text x="40" y="60" class="sub">Every one of the 41 missions works the same way.</text>
+  <text x="40" y="60" class="sub">Every one of the 58 missions works the same way.</text>
 
   <!-- 1 start -->
   <rect x="40" y="82" width="190" height="130" rx="12" fill="#0f172a" stroke="#22d3ee"/>

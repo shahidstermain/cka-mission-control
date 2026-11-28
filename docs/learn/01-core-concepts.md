@@ -92,6 +92,6 @@ kubectl -n lab-01-imperative get pods --sort-by=.metadata.name -o jsonpath='{.it
 
 ## Next in Chapter 1
 
-1. **Check understanding**: `cka quiz 1`
-2. **Practice labs**: `01-imperative-launchpad`, `01-namespace-labels`, `01-control-plane-recon`, `01-jsonpath-reports`
-3. **Chapter checkpoint exam**: `cka start 01-checkpoint-core`
+1. **Practice labs, in order, each followed by its micro-check** (`cka microcheck`): `01-imperative-launchpad`, `01-namespace-labels`, `01-control-plane-recon`, `01-jsonpath-reports`
+2. **Chapter quiz (80%)**: `cka quiz 1`
+3. **Chapter checkpoint exam (66%, no hints)**: `cka start 01-checkpoint-core` (or skip ahead with `cka testout 1`)
